@@ -413,15 +413,13 @@ begin
             elsif run("test_read_after_write") then
 
                 -- TC-MG-09
-                -- AXI4-Lite does not order reads and writes; the read is issued when the write is complete
+                -- AXI4-Lite does not order reads and writes: the read is issued when the write is complete, and the
+                -- next write when the read is complete
                 for i in 0 to 49 loop
                     Data_v := std_logic_vector(to_unsigned(i * 977 mod 65536, 32));
-                    axilite_write(AXILITE_VVCT, Axi_c, to_unsigned(RegIntTick_c, 8), Data_v, "write");
-                    await_completion(AXILITE_VVCT, Axi_c, 100 us);
-                    axilite_check(AXILITE_VVCT, Axi_c, to_unsigned(RegIntTick_c, 8), Data_v, "read after write");
+                    regWrite(RegIntTick_c, Data_v);
+                    regCheck(RegIntTick_c, Data_v, "read after write");
                 end loop;
-
-                await_completion(AXILITE_VVCT, Axi_c, 1 ms);
 
                 -- Back-to-back writes of commands are all executed (with the fastest management clock they fill the
                 -- request FIFO and the bridge holds the write channels)
