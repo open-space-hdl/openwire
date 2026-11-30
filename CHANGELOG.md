@@ -4,6 +4,14 @@ The notable changes of OpenWire. The versions follow semantic versioning: 0.y.z 
 major version for an incompatible change of ports, stream formats, generics or register map, a minor version for a
 feature and a patch version for a fix.
 
+## [Unreleased]
+
+### Fixed
+
+- Verification: the read-after-write test of the management interface (TC-MG-09) issues each write only when the
+  read of the previous value is complete. The AXI4-Lite read and write channels are independent, so a write queued
+  behind a pending read could otherwise reach the register first.
+
 ## [0.1.1] - 2026-11-18
 
 Patch release on Open Logic 4.8.0-ft.2 (1f4a6c3), based on Open Logic 4.8.0. No port, generic, stream format or
