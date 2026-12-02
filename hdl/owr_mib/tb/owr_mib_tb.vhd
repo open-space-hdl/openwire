@@ -42,7 +42,10 @@ library work;
 entity owr_mib_tb is
     generic (
         runner_cfg    : string;
-        MgmtHalfPs_g  : positive := 3000
+        MgmtHalfPs_g  : positive               := 3000;
+        -- Samples per cycle of the core (FRONT_END)
+        TxSamples_g   : positive range 1 to 10 := 1;
+        RxSamples_g   : positive range 1 to 10 := 1
     );
 end entity;
 
@@ -342,6 +345,18 @@ begin
                 wait for 200 ns;
                 check_value(MibOut.Irq, '0', error, "interrupt disabled");
 
+            elsif run("test_front_end") then
+                -- TC-MG-10
+                -- Samples per cycle and the initial divider in transmit sample periods (10 Mb/s at 100 MHz)
+                regCheck(RegFrontEnd_c, std_logic_vector(to_unsigned(RxSamples_g * 256 + TxSamples_g, 32)),
+                         "FRONT_END");
+                regCheck(RegLinkSpeed_c, std_logic_vector(to_unsigned(10 * TxSamples_g * 256 + 4, 32)),
+                         "LINK_SPEED: initial divider 10 * TX_SAMPLES, run divider 4");
+                -- Read only
+                regWrite(RegFrontEnd_c, x"FFFFFFFF");
+                regCheck(RegFrontEnd_c, std_logic_vector(to_unsigned(RxSamples_g * 256 + TxSamples_g, 32)),
+                         "FRONT_END after a write");
+
             elsif run("test_ecc") then
                 -- TC-MG-08
                 -- Events of the four FIFOs of the Data Link and Network layers
@@ -441,7 +456,9 @@ begin
 
     i_th : entity work.owr_mib_th
         generic map (
-            MgmtHalfPeriod_g => MgmtHalfPs_g * 1 ps
+            MgmtHalfPeriod_g => MgmtHalfPs_g * 1 ps,
+            TxSamples_g      => TxSamples_g,
+            RxSamples_g      => RxSamples_g
         )
         port map (
             LinkClk => LinkClk,

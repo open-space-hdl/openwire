@@ -35,8 +35,10 @@ entity owr_data_link_tb_port is
         TxVvcIdx_g    : natural;
         RxVvcIdx_g    : natural;
         BcLogIdx_g    : natural;
-        TxFifoDepth_g : positive := 64;
-        RxFifoDepth_g : positive := 64
+        TxFifoDepth_g : positive               := 64;
+        RxFifoDepth_g : positive               := 64;
+        TxSamples_g   : positive range 1 to 10 := 1;
+        RxSamples_g   : positive range 1 to 10 := 1
     );
     port (
         LinkClk  : in    std_logic;
@@ -94,12 +96,28 @@ architecture sim of owr_data_link_tb_port is
     signal RxSec     : std_logic;
     signal RxDed     : std_logic;
     signal TxBcReady : std_logic;
+    signal SmpDOut   : std_logic_vector(TxSamples_g - 1 downto 0);
+    signal SmpSOut   : std_logic_vector(TxSamples_g - 1 downto 0);
+    signal SmpDIn    : std_logic_vector(RxSamples_g - 1 downto 0);
+    signal SmpSIn    : std_logic_vector(RxSamples_g - 1 downto 0);
+
+    -- Receive latency of the sample line model
+    function rxLatency return natural is
+    begin
+        if RxSamples_g > 1 then
+            return 1;
+        end if;
+        return 0;
+    end function;
 
 begin
 
     i_encoding : entity work.owr_encoding
         generic map (
-            ClkFreq_g => 100.0e6
+            ClkFreq_g   => 100.0e6,
+            TxSamples_g => TxSamples_g,
+            RxSamples_g => RxSamples_g,
+            RxLatency_g => rxLatency
         )
         port map (
             Clk           => LinkClk,
@@ -119,10 +137,29 @@ begin
             Rx_ParityErr  => ParityErr,
             Rx_EscErr     => EscErr,
             Rx_Disconnect => DiscEvt,
-            Spw_DOut      => Spw_DOut,
-            Spw_SOut      => Spw_SOut,
-            Spw_DIn       => Spw_DIn,
-            Spw_SIn       => Spw_SIn
+            Smp_DOut      => SmpDOut,
+            Smp_SOut      => SmpSOut,
+            Smp_DIn       => SmpDIn,
+            Smp_SIn       => SmpSIn
+        );
+
+    -- Sample groups to the lines (a direct connection with one sample per cycle)
+    i_line : entity work.owr_tb_line_model
+        generic map (
+            ClkPeriod_g => 10 ns,
+            TxSamples_g => TxSamples_g,
+            RxSamples_g => RxSamples_g
+        )
+        port map (
+            Clk       => LinkClk,
+            Smp_DOut  => SmpDOut,
+            Smp_SOut  => SmpSOut,
+            Line_DOut => Spw_DOut,
+            Line_SOut => Spw_SOut,
+            Line_DIn  => Spw_DIn,
+            Line_SIn  => Spw_SIn,
+            Smp_DIn   => SmpDIn,
+            Smp_SIn   => SmpSIn
         );
 
     i_data_link : entity work.owr_data_link

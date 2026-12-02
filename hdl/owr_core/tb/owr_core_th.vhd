@@ -29,11 +29,15 @@ library work;
 ---------------------------------------------------------------------------------------------------
 entity owr_core_th is
     generic (
-        TimeCodesB_g    : boolean := true;
-        InterruptsB_g   : boolean := true;
-        LinkDisabledB_g : boolean := false;
-        LinkStartB_g    : boolean := false;
-        AutoStartB_g    : boolean := false
+        TimeCodesB_g    : boolean  := true;
+        InterruptsB_g   : boolean  := true;
+        LinkDisabledB_g : boolean  := false;
+        LinkStartB_g    : boolean  := false;
+        AutoStartB_g    : boolean  := false;
+        -- Samples per cycle of both cores, generic front end
+        TxSamples_g     : positive := 1;
+        RxSamples_g     : positive := 1;
+        FrontEnd_g      : boolean  := false
     );
     port (
         Rst      : in    std_logic;
@@ -77,14 +81,17 @@ begin
 
     i_a : entity work.owr_core_tb_node
         generic map (
-            LinkHalf_g => 5 ns,
-            UserHalf_g => 6 ns,
-            MgmtHalf_g => 10 ns,
-            LinkFreq_g => 100.0e6,
-            TxVvc_g    => VvcATx_c,
-            RxVvc_g    => VvcARx_c,
-            AxiVvc_g   => AxiA_c,
-            IndLog_g   => IndA_c
+            LinkHalf_g  => 5 ns,
+            UserHalf_g  => 6 ns,
+            MgmtHalf_g  => 10 ns,
+            LinkFreq_g  => 100.0e6,
+            TxSamples_g => TxSamples_g,
+            RxSamples_g => RxSamples_g,
+            FrontEnd_g  => FrontEnd_g,
+            TxVvc_g     => VvcATx_c,
+            RxVvc_g     => VvcARx_c,
+            AxiVvc_g    => AxiA_c,
+            IndLog_g    => IndA_c
         )
         port map (
             Rst      => Rst,
@@ -109,6 +116,9 @@ begin
             LinkDisabled_g => LinkDisabledB_g,
             LinkStart_g    => LinkStartB_g,
             AutoStart_g    => AutoStartB_g,
+            TxSamples_g    => TxSamples_g,
+            RxSamples_g    => RxSamples_g,
+            FrontEnd_g     => FrontEnd_g,
             TxVvc_g        => VvcBTx_c,
             RxVvc_g        => VvcBRx_c,
             AxiVvc_g       => AxiB_c,

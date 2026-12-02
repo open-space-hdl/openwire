@@ -124,6 +124,20 @@ package owr_tb_ds_pkg is
 
         impure function takeSimultaneous (idx : natural) return boolean;
 
+        -- Line effects of the transmitter: strobe edges later than data edges by skew, every edge later by a random
+        -- time from 0 to jitter (both 0 by default)
+        procedure setSkew (
+            idx  : natural;
+            skew : time);
+
+        impure function getSkew (idx : natural) return time;
+
+        procedure setJitter (
+            idx    : natural;
+            jitter : time);
+
+        impure function getJitter (idx : natural) return time;
+
         -- Time of the last transition sent by the model
         procedure setTxEdge (idx : natural);
 
@@ -389,6 +403,8 @@ package body owr_tb_ds_pkg is
         variable Period_v  : TimeArray_t  := (others => 100 ns);
         variable Mode_v    : ModeArray_t  := (others => TbModeOff);
         variable Simul_v   : BoolArray_t  := (others => false);
+        variable Skew_v    : TimeArray_t  := (others => 0 ns);
+        variable Jitter_v  : TimeArray_t  := (others => 0 ns);
         variable TxEdge_v  : TimeArray_t  := (others => 0 ns);
         variable Sent_v    : KindCounts_t := (others => (others => 0));
         variable RxLog_v   : CharArrays_t;
@@ -481,6 +497,30 @@ package body owr_tb_ds_pkg is
         begin
             Simul_v(idx) := true;
         end procedure;
+
+        procedure setSkew (
+            idx  : natural;
+            skew : time) is
+        begin
+            Skew_v(idx) := skew;
+        end procedure;
+
+        impure function getSkew (idx : natural) return time is
+        begin
+            return Skew_v(idx);
+        end function;
+
+        procedure setJitter (
+            idx    : natural;
+            jitter : time) is
+        begin
+            Jitter_v(idx) := jitter;
+        end procedure;
+
+        impure function getJitter (idx : natural) return time is
+        begin
+            return Jitter_v(idx);
+        end function;
 
         impure function takeSimultaneous (idx : natural) return boolean is
             variable Res_v : boolean;

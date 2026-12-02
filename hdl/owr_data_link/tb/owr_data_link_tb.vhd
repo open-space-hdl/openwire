@@ -45,8 +45,11 @@ entity owr_data_link_tb is
     generic (
         runner_cfg    : string;
         -- FIFO depths of both ports
-        TxFifoDepth_g : positive := 64;
-        RxFifoDepth_g : positive := 64
+        TxFifoDepth_g : positive               := 64;
+        RxFifoDepth_g : positive               := 64;
+        -- Samples per cycle of the Encoding layers of both ports
+        TxSamples_g   : positive range 1 to 10 := 1;
+        RxSamples_g   : positive range 1 to 10 := 1
     );
 end entity;
 
@@ -904,6 +907,44 @@ begin
                     to_string(T2_v / 12 ns) & " UserClk cycles");
                 check_value(T2_v <= (39 + 1) * 12 ns, error, "receive port: one beat per UserClk cycle");
 
+            elsif run("test_char_rate") then
+
+                -- TC-DL-45
+                -- Empty packets (one EOP of four bits each) waiting in both transmit FIFOs before the link starts: at
+                -- two bits per cycle a character is taken and one is received every second cycle, FCTs in between
+                for i in 0 to 59 loop
+                    axistream_transmit(AXISTREAM_VVCT, VvcATx_c, owrCountPacket(0, 0), "A to B " & to_string(i));
+                    axistream_expect(AXISTREAM_VVCT, VvcBRx_c, owrCountPacket(0, 0), "A to B " & to_string(i));
+                    axistream_transmit(AXISTREAM_VVCT, VvcBTx_c, owrCountPacket(0, 0, true), "B to A " & to_string(i));
+                    axistream_expect(AXISTREAM_VVCT, VvcARx_c, owrCountPacket(0, 0, true), "B to A " & to_string(i));
+                end loop;
+
+                wait for 2 us;
+                LinkMode        <= '1';
+                CtrlA.LinkStart <= '1';
+                CtrlB.LinkStart <= '1';
+                waitState(0, StateRun_c, 60 us, "A");
+                waitState(1, StateRun_c, 60 us, "B");
+
+                -- Further empty packets and short packets in both directions
+                for i in 0 to 199 loop
+                    axistream_transmit(AXISTREAM_VVCT, VvcATx_c, owrCountPacket(i mod 3, i), "A to B " & to_string(i));
+                    axistream_expect(AXISTREAM_VVCT, VvcBRx_c, owrCountPacket(i mod 3, i), "A to B " & to_string(i));
+                    axistream_transmit(AXISTREAM_VVCT, VvcBTx_c, owrCountPacket(i mod 2, i, i mod 5 = 0),
+                                       "B to A " & to_string(i));
+                    axistream_expect(AXISTREAM_VVCT, VvcARx_c, owrCountPacket(i mod 2, i, i mod 5 = 0),
+                                     "B to A " & to_string(i));
+                    -- At most a few hundred VVC commands in one simulation time step
+                    if i mod 32 = 31 then
+                        wait until rising_edge(UserClk);
+                    end if;
+                end loop;
+
+                await_completion(AXISTREAM_VVCT, VvcBRx_c, 5 ms, "A to B received");
+                await_completion(AXISTREAM_VVCT, VvcARx_c, 5 ms, "B to A received");
+                check_value(StatA.CntRun + StatB.CntRun, 2, error, "no link restart");
+                check_value(StatA.CntCredit + StatB.CntCredit, 0, error, "no credit error");
+
             elsif run("test_small_fifos") then
                 -- TC-DL-44 (configuration fifos_min: transmit FIFOs of 2 and receive FIFOs of 16 N-Chars, the
                 -- minimum depths)
@@ -1007,7 +1048,9 @@ begin
     i_th : entity work.owr_data_link_th
         generic map (
             TxFifoDepth_g => TxFifoDepth_g,
-            RxFifoDepth_g => RxFifoDepth_g
+            RxFifoDepth_g => RxFifoDepth_g,
+            TxSamples_g   => TxSamples_g,
+            RxSamples_g   => RxSamples_g
         )
         port map (
             LinkClk  => LinkClk,

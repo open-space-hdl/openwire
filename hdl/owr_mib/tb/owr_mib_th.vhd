@@ -33,7 +33,9 @@ library work;
 ---------------------------------------------------------------------------------------------------
 entity owr_mib_th is
     generic (
-        MgmtHalfPeriod_g : time := 3 ns
+        MgmtHalfPeriod_g : time                   := 3 ns;
+        TxSamples_g      : positive range 1 to 10 := 1;
+        RxSamples_g      : positive range 1 to 10 := 1
     );
     port (
         LinkClk : out   std_logic;
@@ -133,7 +135,9 @@ begin
             LinkDisabled_g  => false,
             LinkStart_g     => true,
             AutoStart_g     => false,
-            RunDiv_g        => 4
+            RunDiv_g        => 4,
+            TxSamples_g     => TxSamples_g,
+            RxSamples_g     => RxSamples_g
         )
         port map (
             MgmtClk           => MgmtClk_i,
