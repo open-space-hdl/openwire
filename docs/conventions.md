@@ -98,10 +98,17 @@ its own unit testbench. `hdl/<module>/README.md` links the four documents and ex
 - Tests observe ports and management interfaces only, never internal signals.
 - Packets longer than the 16 KiB of one AXI4-Stream VVC command come from the generator of `owr_tb_axis_master` and
   go into the checker of `owr_tb_axis_slave` (`owr_tb_pkg.OwrLongTx` and `OwrLongRx`), with every byte checked.
-- GHDL is the default simulator; QuestaSim (`python run.py --questa`) is used for code coverage
-  ([coverage.md](coverage.md)). Every test passes in GHDL and in QuestaSim, in QuestaSim both with code coverage
-  (`--coverage`) and without it: the coverage options reduce the optimisation of the simulator, so only the run
-  without them shows the behaviour of a fully optimised simulation.
+- GHDL is the default simulator and the evidence of every pull request. QuestaSim (`python run.py --questa`) runs the
+  complete regression of a release whose sources or testbenches changed: with code coverage (`--coverage`,
+  [coverage.md](coverage.md)) when the sources changed, which is the functional evidence and the code coverage in one
+  run, and without it when only the testbenches changed. Every test passes in GHDL and in QuestaSim. The coverage
+  options reduce the optimisation of the simulator; a failure that only a fully optimised simulation shows is
+  investigated with a run without them.
+- QuestaSim runs at the time resolution of GHDL, 1 fs (`run.py` passes `-t fs` to vsim): sample periods of a clock
+  period divided by the samples per cycle have fractions of a picosecond.
+- The front-end adapters run in the simulators of their vendors with the primitive models: `owr_front_end_versal` in
+  the AMD Vivado simulator (`tools/run_xsim.py`), `owr_front_end_polarfire` in QuestaSim with the PolarFire library
+  (`tools/run_polarfire.py`).
 - A side effect is never obtained by calling an impure function and discarding its result: QuestaSim may remove such
   a call. Protected types offer a procedure for it (for example `txDrop` of the far-end model).
 - The far end of a link is the behavioural Data-Strobe model of `tb/` (character encoder and decoder in continuous
@@ -111,6 +118,12 @@ its own unit testbench. `hdl/<module>/README.md` links the four documents and ex
 
 ## Git
 
-- `main` holds the integrated state. Every module or change is developed on a branch `feature/<module>` or
-  `bugfix/<topic>` and merged with `--no-ff` once its regression is green.
+- `develop` holds the integrated state and `main` the released state. Every change is developed on a branch
+  `feature/<topic>` or `bugfix/<topic>` from `develop` and merges into `develop` through a pull request with a merge
+  commit once its CI is green.
+- A release is a branch `release/x.y.z` from `develop`. The complete regression runs on its head: GHDL in the CI of
+  the pull request, QuestaSim as described above, the benches of the front-end adapters and the synthesis checks;
+  afterwards only documents change (code coverage, run records, change log). The branch merges into `main` through a
+  pull request, the merge is tagged `vX.Y.Z`, and `main` is merged back into `develop`. A fix of a release is a branch
+  `hotfix/x.y.z` from `main` with the same evidence.
 - Commit messages: imperative subject line, body explains what and why.

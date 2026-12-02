@@ -9,7 +9,7 @@ Writes vivado_out/synth.tcl, runs Vivado in batch mode and leaves the utilizatio
 vivado_out/. LinkClk, UserClk and MgmtClk are independent clocks; the data and strobe inputs are asynchronous.
 With --versal the top is owr_front_end_versal_top (owr_core on the Versal front-end adapter, LinkClk 125 MHz by
 default) in a full implementation with LVDS15 on the data and strobe pins, which Vivado places. With --rtl only the
-RTL elaboration runs (synth_design -rtl), which needs no synthesis licence.
+RTL elaboration runs (synth_design -rtl).
 """
 
 import argparse
@@ -85,7 +85,7 @@ def main():
     parser.add_argument("--part", default="xcvc1902-vsva2197-2MP-e-S")
     parser.add_argument("--link-mhz", type=float, default=None)
     parser.add_argument("--versal", action="store_true", help="owr_core on the Versal front-end adapter")
-    parser.add_argument("--rtl", action="store_true", help="RTL elaboration only (no synthesis licence needed)")
+    parser.add_argument("--rtl", action="store_true", help="RTL elaboration only (synth_design -rtl)")
     parser.add_argument("--vivado", default=shutil.which("vivado") or r"D:\AMD\2025.2\Vivado\bin\vivado.bat")
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True)

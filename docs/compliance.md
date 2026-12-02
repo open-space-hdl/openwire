@@ -26,7 +26,7 @@ the standard" of the module specifications.
 | 5.3.8 | Physical layer management parameters | MG-1 | CORE-PH-02, MG-RF-03 | TC-CORE-09, TC-MG-01, TC-MG-02 | Verified |
 | 5.4.2 | Serialisation and de-serialisation | EN-1 (transmit), EN-2 (receive) | DL-IF-04, EN-IF-02, EN-IF-03, EN-RX-01, EN-RX-03, EN-RX-04, EN-RX-07, EN-RX-09, EN-RX-10, EN-TX-05 | TC-DL-01, TC-EN-01, TC-EN-02, TC-EN-04, TC-EN-10, TC-EN-11, TC-EN-12, TC-EN-13, TC-EN-15, TC-EN-20, TC-EN-21, TC-EN-22, TC-EN-23 | Verified |
 | 5.4.3 | Character and control code encoding | EN-1 (encode), EN-2 (decode) | EN-RX-03, EN-RX-10, EN-TX-01, EN-TX-02, EN-TX-03, EN-TX-04, PKG-01, PKG-02, PKG-04 | TC-EN-02, TC-EN-11, TC-EN-20, TC-PKG-01, TC-PKG-03 | Verified |
-| 5.4.4 | Data-Strobe encoding and decoding | EN-1 (a to e), EN-2 (f) | EN-RX-01, EN-TX-05, EN-TX-06, EN-TX-07, EN-TX-10, FE-PF-04, FE-RS-01, FE-VE-03, PKG-04 | TC-EN-01, TC-EN-02, TC-EN-04, TC-EN-11, TC-EN-15, TC-EN-18, TC-EN-20, TC-EN-23, TC-EN-26, TC-EN-27, TC-FE-01, TC-FE-04, TC-FP-01, TC-FV-01, TC-PKG-01, TC-PKG-03 | Verified |
+| 5.4.4 | Data-Strobe encoding and decoding | EN-1 (a to e), EN-2 (f) | EN-RX-01, EN-TX-05, EN-TX-06, EN-TX-07, EN-TX-10, FE-PF-04, FE-RS-01, FE-VE-03, PKG-04 | TC-EN-01, TC-EN-02, TC-EN-04, TC-EN-11, TC-EN-15, TC-EN-18, TC-EN-20, TC-EN-23, TC-EN-26, TC-EN-27, TC-FE-01, TC-FE-04, TC-FP-01, TC-FP-02, TC-FV-01, TC-PKG-01, TC-PKG-03 | Verified |
 | 5.4.5 | First Null | EN-1 | EN-TX-06 | TC-EN-01, TC-EN-04, TC-EN-26 | Verified |
 | 5.4.6 | Null detection | EN-2 | EN-RX-02, EN-RX-09, EN-RX-10, PKG-04 | TC-EN-10, TC-EN-20, TC-EN-22, TC-PKG-01, TC-PKG-03 | Verified |
 | 5.4.7 | Parity error | EN-2 | EN-RX-04 | TC-EN-11, TC-EN-12 | Verified |

@@ -36,5 +36,4 @@ the date and the run line.
 
 `python tools/synth_vivado.py --versal` implements `synth/owr_front_end_versal_top.vhd` for the VCK190 device
 (xcvc1902-vsva2197-2MP-e-S) with LVDS15 on the data and strobe pins: the registers placed in the I/O logic, timing at
-`LinkClk` 125 MHz. `--rtl` runs the RTL elaboration only, which needs no synthesis licence. The results go into the
-verification report.
+`LinkClk` 125 MHz. `--rtl` runs the RTL elaboration only. The results go into the verification report.

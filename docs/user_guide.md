@@ -16,7 +16,7 @@ is described in [architecture.md](architecture.md), the registers in the generat
 
 All sources of the core are VHDL-2008 and contain no vendor primitive; the front-end adapters of the target modules
 use the primitives of their device family. `tools/synth_vivado.py` shows a complete source list and the clock
-constraints for AMD Vivado.
+constraints for AMD Vivado, `tools/synth_polarfire.py` for Libero SoC with the PolarFire adapter.
 
 ## 2. Generics
 
@@ -52,7 +52,9 @@ in each domain. Every crossing between the domains is an Open Logic FT FIFO or s
 different clocks in both directions with `set_max_delay -datapath_only` and the period of the faster clock, as the
 Open Logic clock crossing principles describe; in Vivado the scoped constraints of the Open Logic crossings add the
 bus skew limits. Do not declare the clocks as asynchronous clock groups: `set_clock_groups -asynchronous` overrides
-these delay constraints.
+these delay constraints. In Libero SoC (SmartTime) the same constraint is `set_max_delay -ignore_clock_latency` with
+the period of the faster clock, together with `set_min_delay -ignore_clock_latency 0` for the hold check (section
+8.2).
 
 | `LinkClk` | Initial rate | Fastest transmit rate (divider 1) | Fastest receive rate (bit period > 1.2 periods) |
 | --- | --- | --- | --- |
@@ -250,17 +252,47 @@ second, one cycle per N-Char of 10 bit periods.
 | A front end delivers and takes a group in every `LinkClk` cycle; its sample clocks are phase-aligned integer multiples of `LinkClk`; `RxLatency_g` is its receive latency; the core is held in reset until the front end is ready | The groups are synchronous to `LinkClk`; the disconnect time includes the latency of the front end (ECSS 5.4.8) |
 | `LinkClkFreq_g` equals the frequency of `LinkClk` | The initial data signalling rate, the disconnect time, the 6.4 us and 12.8 us timers of the link state machine and the interrupt tick are derived from it (ECSS 5.4.8, 5.4.10, 5.5.7) |
 | `LinkClkFreq_g` lies in 18 to 22 MHz, 27 to 33 MHz, 36 to 44 MHz or 45 to 2554 MHz; elaboration stops otherwise | 10 Mb/s +/- 10 % from an integer divider (ECSS 5.4.10); reception of the initial rate of the far end with 1.2 `LinkClk` periods per bit; the 8-bit field LINK_SPEED.INIT_DIV (section 2) |
-| The bit period of the far end, reduced by its skew and jitter, is longer than one `LinkClk` period; LINK_SPEED.RUN_DIV is set so that the port does not send faster than the far end can receive | The receiver samples data and strobe once per `LinkClk` period (section 3); SpaceWire has no negotiation of the data signalling rate |
+| The bit period of the far end, reduced by its skew and jitter, is longer than one receive sample period (`LinkClk` period / `RxSamples_g`); LINK_SPEED.RUN_DIV is set so that the port does not send faster than the far end can receive | The receiver samples data and strobe `RxSamples_g` times per `LinkClk` period (section 3; verified limits in section 7.1); SpaceWire has no negotiation of the data signalling rate |
 | LVDS output buffers for data and strobe (TIA-644-A), or LVTTL inside a unit | ECSS 5.3.6.2, 5.3.6.3; the core contains no I/O buffer |
 | LVDS input buffers with fail-safe biasing for data and strobe | ECSS 5.3.6.2.5: an unpowered driver, an open or a shorted line must not produce edges at the receiver output |
-| Output flip-flops of `Spw_DOut` and `Spw_SOut` placed in the I/O blocks, matched routing of data and strobe | Small output skew DSskewOUT (ECSS 5.3.7.2g) |
-| `set_false_path` from `Spw_DIn`, `Spw_SIn` and `Rst`; `set_max_delay -datapath_only` with the period of the faster clock between each pair of `LinkClk`, `UserClk` and `MgmtClk` (no asynchronous clock groups) | The inputs and the reset enter synchronisers; every crossing between the clocks is an Open Logic entity with triplicated synchronisers |
+| With one sample per cycle, the output flip-flops of `Spw_DOut` and `Spw_SOut` placed in the I/O blocks; with a front end, its output registers or serialisers in the I/O. Matched routing of data and strobe | Small output skew DSskewOUT (ECSS 5.3.7.2g) |
+| `set_false_path` from the data and strobe inputs (`Spw_DIn`, `Spw_SIn` or the input pins of a front end) and from `Rst`; `set_max_delay -datapath_only` with the period of the faster clock between each pair of `LinkClk`, `UserClk` and `MgmtClk` (no asynchronous clock groups; the form of Libero SoC in section 8.2) | The inputs and the reset enter synchronisers; every crossing between the clocks is an Open Logic entity with triplicated synchronisers |
 | TMR of the synthesis tool enabled for the core | The core protects its FIFO buffers and synchronisers itself and relies on TMR for all other logic (section 5) |
 | Safe implementation of state machines enabled in the synthesis tool | Keeps the `when others` recovery of the state machines (section 5) |
 | INT_HOLDOFF and INT_ACK_DELAY set for the network before distributed interrupts are used | Both are zero after reset and depend on the propagation through the network (ECSS 5.6.5.4c, d, 5.6.5.6e; section 4.2) |
 | `M_Pkt_*` is served | The port gives credit only for free places of the receive FIFO (ECSS 5.5.4): a receive port that is not served stops the traffic of the far end on this link |
 | The indication ports `M_Tc_*`, `M_Int_*` and `M_IntAck_*` are served before the indication FIFO (16 entries) fills | An indication that finds the FIFO full is discarded and sets EVENTS.IND_OVERFLOW |
 | Registers are written as 32-bit words; a read that depends on a write waits for the write response | The register file ignores byte enables; AXI4-Lite does not order a read against an earlier write (section 4.3) |
+
+The front-end adapters add the constraints of their device family. The integration examples in `synth/` of each
+adapter show the connection to `owr_core`.
+
+### 8.1 AMD Versal: `owr_front_end_versal`
+
+| Constraint | Reason |
+| --- | --- |
+| `owr_core` with `TxSamples_g` = `RxSamples_g` = 2, `RxLatency_g` = 1 and `LinkClkFreq_g` = the frequency of `LinkClk` | The adapter exchanges two samples per cycle in each direction; its receive latency is one `LinkClk` cycle (TC-FV-01) |
+| `LinkClk` at most 125 MHz with VCCINT at 0.88 V or 0.80 V, at most 100 MHz at 0.725 V or 0.70 V, on a global clock buffer; the adapter and the core on the same `LinkClk` | The double data rate registers of the I/O logic (TX DDR, RX DDR) run up to 250 Mb/s, and 200 Mb/s at the low voltages (DS957, Table 1) |
+| `Rst` of the adapter from the reset of `LinkClk` with a synchronous release (`olo_base_reset_gen`) | ODDRE1 and IDDRE1 have asynchronous reset inputs; data and strobe are '0' during the reset (ECSS 5.4.4b) |
+| LVDS15 (or the LVDS standard of the bank) on the data and strobe pairs in XPIO banks, the pins of one direction in one bank; fail-safe biasing of the receive pairs on the board | ECSS 5.3.6; ODDRE1 and IDDRE1 are the I/O logic of their pins (ECSS 5.3.6.2.5 for the biasing) |
+| `set_false_path` from the receive pins; the clock crossings as in section 3 (in AMD Vivado the scoped constraints of Open Logic add the bus skew limits) | The line is asynchronous to `LinkClk`; the core synchronises the receive samples |
+
+There are no implementation figures for Versal in this release. The RTL elaboration of the integration example
+`owr_front_end_versal_top` passes with AMD Vivado 2025.2; `python tools/synth_vivado.py --versal` runs its synthesis
+and implementation with these constraints.
+
+### 8.2 Microchip PolarFire: `owr_front_end_polarfire`
+
+| Constraint | Reason |
+| --- | --- |
+| `owr_core` with `TxSamples_g` = 8, `RxSamples_g` = 2, `RxLatency_g` = 1 and `LinkClkFreq_g` = the frequency of `LinkClk`, clocked by the `LinkClk` output of the adapter and held in reset while `Stat_Ready` is '0' | Eight transmit samples through the transmit gearing and two receive samples through the DDR input registers; the receive latency is one `LinkClk` cycle (TC-FP-01); the groups flow only after the lock and the clock training of the transmit CCC |
+| The Libero SoC components `OWR_PF_TX_CCC`, `OWR_PF_TX` and `OWR_PF_RX` generated by `tcl/owr_iod.tcl` in the project of the design, and the derived constraints of the CCC (`derive_constraints_sdc`) | The script configures the official Microchip cores (versions in the [specification](../hdl/owr_front_end_polarfire/docs/specification.md)); the derived constraints define the high-speed I/O clock and `LinkClk` |
+| `LinkClk` 100 MHz, the default of `tcl/owr_iod.tcl` (800 Mb/s transmit sample rate, reference clock 50 MHz) | `owr_core` with eight transmit and two receive samples meets timing at this frequency on a MPF100T of speed grade STD (minimum period 8.30 ns, [verification report](../hdl/owr_front_end_polarfire/docs/verification_report.md)); the timing of other data rates of the script is not verified |
+| LVDS25 (or LVDS33, LVDS18G) on the data and strobe pairs in a GPIO bank, the transmit pairs in one I/O lane; the reference clock on a clock input of the CCC; fail-safe biasing of the receive pairs on the board | LVDS transmitters exist only in GPIO banks; the transmit gearing of both pairs uses the lane controller of their lane (ECSS 5.3.6, 5.3.6.2.5 for the biasing) |
+| `RefClk` an asynchronous clock group; between each pair of `LinkClk`, `UserClk` and `MgmtClk` `set_max_delay -ignore_clock_latency` with the period of the faster clock and `set_min_delay -ignore_clock_latency 0` in both directions | The only path from `RefClk` is the reset of the PLL and its clock training, released before the PLL runs; the other crossings are Open Logic entities (section 3) |
+
+`python tools/synth_polarfire.py` builds the integration example `owr_front_end_polarfire_top` with these constraints
+and reports the timing in all corners.
 
 ## 9. Conformance
 
