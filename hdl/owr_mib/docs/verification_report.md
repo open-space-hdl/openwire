@@ -2,7 +2,8 @@
 
 ## 1. Test results
 
-Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete regression `python run.py -p 3`, 283 of 283 tests passed.
+Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete
+regression `python run.py -p 3`, 283 of 283 tests passed.
 
 | Testbench | Tests | Passed |
 | --- | --- | --- |

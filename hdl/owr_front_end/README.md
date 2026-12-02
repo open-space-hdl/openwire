@@ -10,6 +10,7 @@ serialiser and is the reference of the sample-group interface in simulation.
 | [specification.md](docs/specification.md) | Requirements |
 | [architecture.md](docs/architecture.md) | Blocks, ports, clocks, timing |
 | [verification_plan.md](docs/verification_plan.md) | Test cases |
+| [verification_report.md](docs/verification_report.md) | Results, latencies |
 
 ## Tests
 

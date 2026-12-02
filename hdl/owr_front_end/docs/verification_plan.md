@@ -43,5 +43,5 @@ The connection of the front end to `owr_core` is crossed at core level by TC-COR
 | Mutation | Test that fails |
 | --- | --- |
 | Sample order reversed in the serialiser or deserialiser | TC-FE-01, TC-FE-02 |
-| Output register loads while no sample is valid | TC-FE-01, TC-FE-04 |
-| One sample of a group dropped | TC-FE-03 |
+| Output register drives '1' while no sample is valid | TC-FE-01, TC-FE-04 (line checked from the end of the reset) |
+| One transmit or receive sample of a group replaced by its neighbour | TC-FE-03 |

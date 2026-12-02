@@ -2,7 +2,8 @@
 
 ## 1. Test results
 
-Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete regression `python run.py -p 3`, 283 of 283 tests passed.
+Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete
+regression `python run.py -p 3`, 283 of 283 tests passed.
 
 | Testbench | Tests | Passed |
 | --- | --- | --- |
@@ -25,10 +26,10 @@ register (TC-EN-20, TC-EN-23), the overrun check removed (TC-EN-22), one bit dec
 bit boundary of a group ignored in the sample fill (TC-EN-18), the minimum run divider removed (TC-EN-18), the data hold
 of the reset removed (TC-EN-27), the initial divider computed from the clock instead of the transmit sample rate
 (TC-EN-19), `RxLatency_g` left out of the disconnect time (TC-EN-24), the loopback sample index changed (TC-EN-25),
-and the transmit and the receive sample order of `owr_front_end` reversed (TC-FE-01, TC-FE-02). In the first run three
-defects passed; TC-EN-22 then gained 16 sequences with different bit periods and TC-EN-25 a second run divider, and
-one defect (every edge one sample later) was replaced because a constant latency of one sample cannot be told from a
-longer line.
+and the transmit and the receive sample order of `owr_front_end` reversed (TC-FE-01, TC-FE-02; the other mutations of
+the front end are listed in its report). In the first run three defects passed; TC-EN-22 then gained 16 sequences
+with different bit periods and TC-EN-25 a second run divider, and one defect (every edge one sample later) was
+replaced because a constant latency of one sample cannot be told from a longer line.
 
 Findings:
 
