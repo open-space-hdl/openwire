@@ -35,6 +35,13 @@ taken at the first boundary of a cycle and holds for the rest of the cycle, so a
 boundary. At the end of the cycle `DivCnt` becomes the distance from the end of the group to the next boundary:
 `p_last + Div - N` after a boundary, `DivCnt - N` without one.
 
+The positions and the kinds of the boundaries of a cycle (bit, start, reset step) are computed first, from the
+registers, `TxEnable` and the divider alone: once the transmitter is active every boundary is a bit, and before that
+only the reset steps change data and strobe. The boundary that takes a character follows from the number of bits left
+of the current character (`Remain`): the first bit boundary with no bit left. The bit timer and the character
+acknowledge therefore have no path through the encoder, which keeps the paths from the Data Link layer short with
+eight samples per cycle.
+
 ### 3.2 Encoder and serialiser
 
 At every bit boundary with no bit left (`Remain` = 0) the transmitter takes the presented character (`Char_Ack` = '1'),

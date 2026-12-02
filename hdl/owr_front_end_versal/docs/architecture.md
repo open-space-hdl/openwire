@@ -2,16 +2,8 @@
 
 ## 1. Structure
 
-```text
-                     owr_front_end_versal
-               +-------------------------------------------------+
-Smp_DOut(1:0) -+-> ODDRE1 (D1 = sample 0, D2 = sample 1) -> OBUFDS -+--> Spw_DOutP/N
-Smp_SOut(1:0) -+-> ODDRE1                                -> OBUFDS -+--> Spw_SOutP/N
-Smp_DIn(1:0)  <-+-- IDDRE1 (Q1 = sample 0, Q2 = sample 1) <- IBUFDS <-+--- Spw_DInP/N
-Smp_SIn(1:0)  <-+-- IDDRE1                                <- IBUFDS <-+--- Spw_SInP/N
-Clk, Rst      --+-> C of all registers, asynchronous resets          |
-               +-------------------------------------------------+
-```
+![Block diagram of owr_front_end_versal: two ODDRE1 with OBUFDS for data and strobe out, two IBUFDS with
+IDDRE1 for data and strobe in](img/owr_front_end_versal_arch.drawio.svg)
 
 ## 2. Transmit
 
@@ -27,7 +19,13 @@ local inversion of the same clock): Q1, the sample of the rising edge, is sample
 falling edge, is sample 1, both presented together on a rising edge. The core synchronises the group in its
 triplicated synchroniser. `Rst` drives the asynchronous reset R.
 
-## 4. Clocks and reset
+## 4. Latency
+
+Measured in TC-FV-01: a transmit group leaves the pins one `LinkClk` cycle (8 ns at 125 MHz) after the rising edge
+that presents it; a line sample reaches the group four receive samples after its sampling edge, so the receive
+latency beyond a direct asynchronous input is one `LinkClk` cycle (`RxLatency_g` = 1), the same in every start.
+
+## 5. Clocks and reset
 
 | Clock | Source | Use |
 | --- | --- | --- |
@@ -35,17 +33,18 @@ triplicated synchroniser. `Rst` drives the asynchronous reset R.
 
 `Rst` is the reset of `LinkClk` (synchronous release, for example from `olo_base_reset_gen`).
 
-## 5. Ports
+## 6. Ports
 
 | Signal | Width | Direction | Description |
 | --- | --- | --- | --- |
+| `SimDevice_g` | generic | | `SIM_DEVICE` of ODDRE1 (default `VERSAL_AI_CORE`) |
 | `Clk`, `Rst` | 1 | In | `LinkClk` and its reset |
 | `Smp_DOut`, `Smp_SOut` | 2 | In | Transmit samples of the core |
 | `Smp_DIn`, `Smp_SIn` | 2 | Out | Receive samples for the core |
 | `Spw_DOutP`, `Spw_DOutN`, `Spw_SOutP`, `Spw_SOutN` | 1 | Out | LVDS outputs |
 | `Spw_DInP`, `Spw_DInN`, `Spw_SInP`, `Spw_SInN` | 1 | In | LVDS inputs |
 
-## 6. Protection
+## 7. Protection
 
 The I/O logic registers and the buffers are vendor primitives without triplication. An upset in them changes one
 sample: a short glitch on the line, handled by the error detection and recovery of the link. Configuration memory

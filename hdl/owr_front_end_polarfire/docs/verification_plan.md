@@ -2,28 +2,27 @@
 
 ## 1. Overview
 
-The adapter is verified in QuestaSim with the PolarFire simulation library and the HDL that Libero generates for the
-IOD components. The far end is the Data-Strobe far-end model of `tb/` on the LVDS pins. Tests observe the pins, the
-sample-group ports and the ports of `owr_core`.
+The adapter is verified in QuestaSim with the PolarFire simulation library (precompiled with Libero SoC) and the HDL
+that Libero SoC generates for the IOD components (`tools/run_polarfire.py`, VUnit and UVVM, 1 fs resolution). Tests
+observe the pins, the sample-group ports and the ports of `owr_core`.
 
 ## 2. Test configuration
 
 | Testbench | DUT and environment |
 | --- | --- |
-| `owr_front_end_polarfire_tb` | Adapter alone: sample-group source and checker in `LinkClk`, far-end model on the pins |
-| `owr_front_end_polarfire_core_tb` | Adapter with `owr_core` (`TxSamples_g` = 8, `RxSamples_g` = 2, `LinkClkFreq_g` 150 MHz): AXI4-Lite and AXI4-Stream VVCs as in the core bench, far-end model on the pins |
+| `owr_front_end_polarfire_tb` | Adapter alone with a 50 MHz reference clock: pseudo-random streams in both directions, the transmit pins sampled in the middle of every transmit sample period after the marker, the receive pins driven a quarter period around each sampling edge |
+| `owr_front_end_polarfire_core_tb` | Core A: `owr_core` (`TxSamples_g` = 8, `RxSamples_g` = 2, `LinkClkFreq_g` 100 MHz, `RxLatency_g` 1) on the adapter; core B: `owr_core` with one sample per cycle at 400 MHz (node of the core bench); AXI4-Lite and AXI4-Stream VVCs; a line with 25 ns delay and a cut |
 
-The PolarFire library is compiled with `+delay_mode_zero` (functional simulation). The benches run locally; the
-results go into the verification report with the date and the run line.
+The benches run locally; the results go into the verification report with the date and the run line.
 
 ## 3. Test cases
 
 | Test ID | Description | Requirements |
 | --- | --- | --- |
-| TC-FP-01 (`owr_front_end_polarfire_tb`) | Transmit groups with one edge at every sample position: the pin edge appears k transmit sample periods after the group start; far-end edges in both halves of a `LinkClk` cycle appear in receive sample 0 or 1; data and strobe '0' until `Stat_Ready` | FE-PF-01, FE-PF-04 |
-| TC-FP-02 (`owr_front_end_polarfire_tb`) | Reset release: CCC lock, start of the transmit interface, `Stat_Ready`, groups in every cycle without gap for 20000 cycles; reset during traffic: outputs '0', restart, `Stat_Ready` again | FE-PF-02, FE-PF-03, FE-PF-06 |
-| TC-FP-03 (`owr_front_end_polarfire_tb`) | Receive latency from the pins to `Smp_DIn` constant over 100 restarts; value recorded for `RxLatency_g` | FE-PF-05 |
-| TC-FP-04 (`owr_front_end_polarfire_core_tb`) | With `owr_core`: link start at 10 Mb/s (initial bit period 100 ns +/- 10 % at the pins), Run at 300 Mb/s and 200 Mb/s transmit, the far end sending at the fastest specified receive rate, packets in both directions decoded by the far-end model; disconnect at the pins | FE-PF-01, FE-PF-05 |
+| TC-FP-01 (`owr_front_end_polarfire_tb`, `test_order`) | 2000 cycles of pseudo-random streams: the pins carry every transmit sample in order (sample 0 first) with a constant latency, LVDS outputs complementary; the groups carry every line sample in order (`QR` sample 0); the receive latency gives `RxLatency_g` = 1; data and strobe '0' from the reset to `Stat_Ready` | FE-PF-01, FE-PF-04 |
+| TC-FP-02 (`owr_front_end_polarfire_tb`, `test_start_restart`) | Reset release: lock, clock training, `Stat_Ready`; streams without gap for 20000 cycles; reset during traffic: `Stat_Ready` cleared, outputs '0' during the reset; restart with the same latencies | FE-PF-02, FE-PF-03, FE-PF-04, FE-PF-06 |
+| TC-FP-03 (`owr_front_end_polarfire_tb`, `test_latency_restarts`) | Ten restarts after resets of different lengths: transmit and receive latency the same after every start | FE-PF-05, FE-PF-06 |
+| TC-FP-04 (`owr_front_end_polarfire_core_tb`, `test_core_link`) | With `owr_core`: FRONT_END of A; link start, initial bit period at the pins of A 90 to 110 ns; 20 packets in each direction with A at 200 Mb/s (run divider 4) and B at 133 Mb/s (7.5 ns, the fastest rate of B that the two receive samples of A decode), 10 more with A at 100 Mb/s; no error, one link start; line cut: disconnect error at A, link start again, 5 packets in each direction | FE-PF-01, FE-PF-03, FE-PF-05 |
 
 ## 4. Requirement coverage
 
@@ -31,13 +30,14 @@ results go into the verification report with the date and the run line.
 | --- | --- |
 | FE-PF-01 | TC-FP-01, TC-FP-04 |
 | FE-PF-02 | TC-FP-02 |
-| FE-PF-03 | TC-FP-02 |
-| FE-PF-04 | TC-FP-01 |
+| FE-PF-03 | TC-FP-02, TC-FP-04 |
+| FE-PF-04 | TC-FP-01, TC-FP-02 |
 | FE-PF-05 | TC-FP-03, TC-FP-04 |
-| FE-PF-06 | TC-FP-02 |
+| FE-PF-06 | TC-FP-02, TC-FP-03 |
 
 ## 5. Synthesis check
 
-Libero synthesis, place and route and timing analysis of the adapter with `owr_core` for a PolarFire device (MPF300T):
-timing met at `LinkClk` 150 MHz and at the high-speed I/O clock, transmit pins in one I/O lane. The resources and the
-timing go into the verification report.
+`python tools/synth_polarfire.py`: Libero SoC synthesis, place and route and timing analysis of
+`synth/owr_front_end_polarfire_top.vhd` for MPF100T-FCG484 (STD) with the transmit pins in one lane of GPIO bank 4
+(LVDS25): timing at `LinkClk` 100 MHz and at the high-speed I/O clock. The resources and the timing go into the
+verification report.

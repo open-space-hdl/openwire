@@ -63,6 +63,15 @@ architecture rtl of owr_encoding_tx is
 
     type Positions_t is array (0 to Events_c - 1) of Sample_t;
 
+    -- Kind of a boundary: bit, start of the transmitter, reset step of data and strobe
+    subtype EvKind_t is std_logic_vector(1 downto 0);
+
+    constant EvBit_c   : EvKind_t := "00";
+    constant EvStart_c : EvKind_t := "01";
+    constant EvReset_c : EvKind_t := "10";
+
+    type EvKinds_t is array (0 to Events_c - 1) of EvKind_t;
+
     type TwoProcess_r is record
         D      : std_logic;
         S      : std_logic;
@@ -153,6 +162,14 @@ begin
         variable EvPos_v   : Positions_t;
         variable EvD_v     : std_logic_vector(Events_c - 1 downto 0);
         variable EvS_v     : std_logic_vector(Events_c - 1 downto 0);
+        variable EvKind_v  : EvKinds_t;
+        variable Act_v     : std_logic;
+        variable D_v       : std_logic;
+        variable S_v       : std_logic;
+        variable Rem_v     : natural range 0 to 14;
+        variable First_v   : std_logic;
+        variable Take_v    : std_logic;
+        variable TakeNul_v : std_logic;
         variable SmpD_v    : std_logic;
         variable SmpS_v    : std_logic;
     begin
@@ -179,31 +196,78 @@ begin
             v.Remain := 0;
         end if;
 
-        -- Bit boundaries of this group of samples, in their order
-        Pos_v   := r.DivCnt;
-        EvVld_v := (others => '0');
-        EvPos_v := (others => 0);
-        EvD_v   := (others => '0');
-        EvS_v   := (others => '0');
+        -- Bit boundaries of this group of samples, their sample positions and kinds, in their order. The positions do
+        -- not depend on the characters: once the transmitter is active every boundary is a bit, and before that only
+        -- the reset of data and strobe changes them, so the bit timer has no path from the character interface. The
+        -- boundary that takes a character follows from the bits left of the current character alone, so the
+        -- acknowledge has no path through the encoder either
+        Pos_v     := r.DivCnt;
+        Act_v     := v.Active;
+        D_v       := r.D;
+        S_v       := r.S;
+        Rem_v     := v.Remain;
+        First_v   := v.First;
+        Take_v    := '0';
+        TakeNul_v := '0';
+        EvVld_v   := (others => '0');
+        EvPos_v   := (others => 0);
+        EvKind_v  := (others => EvReset_c);
 
         for i in 0 to Events_c - 1 loop
             if Pos_v < TxSamples_g then
                 EvVld_v(i) := '1';
                 EvPos_v(i) := Pos_v;
-                if TxEnable = '1' and v.Active = '1' then
+                if TxEnable = '1' and Act_v = '1' then
+                    EvKind_v(i) := EvBit_c;
+                    Pos_v       := Pos_v + Div_v;
+                    -- A character of at least four bits: at most one is taken per cycle
+                    if Rem_v = 0 then
+                        Take_v    := '1';
+                        TakeNul_v := First_v;
+                        First_v   := '0';
+                        Rem_v     := 3;
+                    else
+                        Rem_v := Rem_v - 1;
+                    end if;
+                elsif TxEnable = '1' and D_v = '0' and S_v = '0' then
+                    -- The first character is taken one sample later
+                    EvKind_v(i) := EvStart_c;
+                    Act_v       := '1';
+                    Pos_v       := Pos_v + 1;
+                    First_v     := '1';
+                    Rem_v       := 0;
+                else
+                    EvKind_v(i) := EvReset_c;
+                    if S_v = '1' then
+                        S_v := '0';
+                    elsif D_v = '1' then
+                        D_v := '0';
+                    end if;
+                    Pos_v := Pos_v + Div_v;
+                end if;
+            end if;
+        end loop;
+
+        -- ECSS 5.4.5: the first character after the start is a Null; the presented character is taken only if it is a
+        -- Null
+        if Take_v = '1' and (TakeNul_v = '0' or Char_Kind = KindNull_c) then
+            Char_Ack <= '1';
+        end if;
+
+        -- Line levels after each boundary
+        EvD_v := (others => '0');
+        EvS_v := (others => '0');
+
+        for i in 0 to Events_c - 1 loop
+            if EvVld_v(i) = '1' then
+                if EvKind_v(i) = EvBit_c then
                     -- Bit boundary
                     if v.Remain = 0 then
                         if v.First = '1' then
-                            -- ECSS 5.4.5: the first character is a Null; the presented character is taken only if
-                            -- it is a Null
-                            Enc_v := EncNull_v;
-                            if Char_Kind = KindNull_c then
-                                Char_Ack <= '1';
-                            end if;
+                            Enc_v   := EncNull_v;
                             v.First := '0';
                         else
-                            Enc_v    := EncNext_v;
-                            Char_Ack <= '1';
+                            Enc_v := EncNext_v;
                         end if;
                         v.Bits   := Enc_v.Bits;
                         v.Remain := Enc_v.Len;
@@ -218,15 +282,12 @@ begin
                     end if;
                     v.Bits   := '0' & v.Bits(13 downto 1);
                     v.Remain := v.Remain - 1;
-                    Pos_v    := Pos_v + Div_v;
-                elsif TxEnable = '1' and v.D = '0' and v.S = '0' then
-                    -- Start at a bit boundary after the reset of data and strobe: the first character is taken one
-                    -- sample later
+                elsif EvKind_v(i) = EvStart_c then
+                    -- Start at a bit boundary after the reset of data and strobe
                     v.Active := '1';
                     v.First  := '1';
                     v.Acc    := '0';
                     v.Remain := 0;
-                    Pos_v    := Pos_v + 1;
                 else
                     -- Controlled reset (ECSS 5.4.4c to e): strobe first, data one bit period later. Transmit Enable
                     -- asserted again before the end of the reset waits for it, and the first transition comes at least
@@ -236,7 +297,6 @@ begin
                     elsif v.D = '1' then
                         v.D := '0';
                     end if;
-                    Pos_v := Pos_v + Div_v;
                 end if;
                 EvD_v(i) := v.D;
                 EvS_v(i) := v.S;

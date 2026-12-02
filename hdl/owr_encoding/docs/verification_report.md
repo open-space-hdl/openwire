@@ -31,6 +31,13 @@ the front end are listed in its report). In the first run three defects passed; 
 with different bit periods and TC-EN-25 a second run divider, and one defect (every edge one sample later) was
 replaced because a constant latency of one sample cannot be told from a longer line.
 
+The transmitter computes its bit boundaries and the character acknowledge from its registers and the bit count of the
+current character (architecture, section 3.1). After this change (2026-12-02) the complete GHDL regression passed
+again, 283 of 283 tests, and the mutation check of the transmitter was repeated: the second bit boundary ignored in
+the fill, the minimum run divider removed, the data hold of the reset removed, the acknowledge of a character other
+than a Null as the first character (TC-EN-01), the acknowledge one bit early (TC-EN-02) and the start of the
+transmitter one bit period late (TC-EN-04) each made a test fail.
+
 Findings:
 
 | Finding | Resolution |
