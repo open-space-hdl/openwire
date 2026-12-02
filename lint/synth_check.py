@@ -3,7 +3,8 @@
 # Authors: Julian Schneider
 # ---------------------------------------------------------------------------------------------------
 """Synthesis check of OpenWire with GHDL: elaborates and synthesises owr_core at the bounds of every generic range
-(TC-CORE-16), and checks that every configuration outside the ranges stops the elaboration with its message.
+(TC-CORE-16) and the generic front end owr_front_end at the bounds of its samples per cycle (TC-FE-05), and checks
+that every configuration outside the ranges stops the elaboration with its message.
 
 Usage: python lint/synth_check.py [name ...]
 Uses the libraries compiled by the regression runner (run `python run.py --compile` first). Names select
@@ -38,7 +39,17 @@ CONFIGS = [
     ("run_div_255", {"RunDiv_g": "255"}),
     ("sync_stages_4", {"SyncStages_g": "4"}),
     ("reset_values", {"LinkDisabled_g": "true", "LinkStart_g": "true", "AutoStart_g": "true"}),
-] + [(f"link_clk_{mhz}", {"LinkClkKHz_g": str(mhz * 1000)}) for mhz in (18, 22, 27, 33, 36, 44, 45, 2554)]
+]
+CONFIGS += [(f"link_clk_{mhz}", {"LinkClkKHz_g": str(mhz * 1000)}) for mhz in (18, 22, 27, 33, 36, 44, 45, 2554)]
+# Samples per cycle: bounds, the configurations of the front ends and the largest receive latency
+CONFIGS += [(f"samples_{n}_{m}", {"TxSamples_g": str(n), "RxSamples_g": str(m)})
+            for n, m in ((1, 10), (10, 1), (10, 10), (8, 8), (8, 2), (2, 2))]
+CONFIGS += [("rx_latency_15", {"TxSamples_g": "8", "RxSamples_g": "8", "RxLatency_g": "15"}),
+            ("samples_10_at_255mhz", {"TxSamples_g": "10", "RxSamples_g": "10", "LinkClkKHz_g": "255000"})]
+
+# Generic front end owr_front_end: bounds of the samples per cycle
+FRONT_END = [(f"front_end_{n}_{m}", {"TxSamples_g": str(n), "RxSamples_g": str(m)})
+             for n, m in ((2, 2), (10, 10), (8, 2), (2, 8))]
 
 # Configurations outside the ranges and the message their elaboration stops with
 NEGATIVE = [
@@ -49,6 +60,18 @@ NEGATIVE = [
     ("link_clk_11", {"LinkClkKHz_g": "11000"}, "below 13.2 MHz"),
     ("link_clk_25", {"LinkClkKHz_g": "25000"}, "does not allow 10 Mb/s"),
     ("link_clk_2555", {"LinkClkKHz_g": "2555000"}, "initial divider above 255"),
+    ("tx_samples_0", {"TxSamples_g": "0"}, "is out of bounds"),
+    ("tx_samples_11", {"TxSamples_g": "11"}, "is out of bounds"),
+    ("rx_samples_11", {"RxSamples_g": "11"}, "is out of bounds"),
+    ("rx_latency_16", {"RxLatency_g": "16"}, "is out of bounds"),
+    ("samples_init_div_256", {"TxSamples_g": "5", "LinkClkKHz_g": "511000"}, "initial divider above 255"),
+    ("rx_latency_disconnect", {"LinkClkKHz_g": "18000", "RxLatency_g": "15"}, "RxLatency_g too large"),
+]
+
+# Generic front end outside its range
+FRONT_END_NEGATIVE = [
+    ("front_end_1_4", {"TxSamples_g": "1", "RxSamples_g": "4"}, "is out of bounds"),
+    ("front_end_4_11", {"TxSamples_g": "4", "RxSamples_g": "11"}, "is out of bounds"),
 ]
 
 
@@ -91,14 +114,17 @@ def ghdl(args, out_file=None):
     return res.returncode, res.stderr
 
 
-def run_synth(generics, work, out_file):
-    args = ["--synth", "--work=synth", f"--workdir={work}"]
+def run_synth(generics, work, out_file, top="owr_core_synth"):
+    if top == "owr_core_synth":
+        args = ["--synth", "--work=synth", f"--workdir={work}"]
+    else:
+        args = ["--synth", "--work=openwire", f"--workdir={LIBS / 'openwire'}"]
     args += [f"-g{name}={value}" for name, value in generics.items()]
-    return ghdl(args + ["owr_core_synth"], out_file)
+    return ghdl(args + [top], out_file)
 
 
-def synth(name, generics, work):
-    code, log = run_synth(generics, work, work / f"{name}.vhd")
+def synth(name, generics, work, top="owr_core_synth"):
+    code, log = run_synth(generics, work, work / f"{name}.vhd", top)
     # Inferred latches are reported as "latch" warnings
     latches = [line for line in log.splitlines() if re.search(r"\blatch\b", line, re.IGNORECASE)]
     errors = [line for line in log.splitlines() if "error" in line.lower() or "exception" in line.lower()]
@@ -109,8 +135,8 @@ def synth(name, generics, work):
     return ok
 
 
-def outside(name, generics, message, work):
-    code, log = run_synth(generics, work, work / f"{name}.vhd")
+def outside(name, generics, message, work, top="owr_core_synth"):
+    code, log = run_synth(generics, work, work / f"{name}.vhd", top)
     ok = code != 0 and message in log
     print(f"{name}: {'stopped as expected' if ok else 'FAILED'}")
     if not ok:
@@ -132,6 +158,9 @@ def main():
             raise SystemExit("wrapper does not analyse:\n" + log)
         results = [synth(n, g, work) for n, g in CONFIGS if not names or n in names]
         results += [outside(n, g, m, work) for n, g, m in NEGATIVE if not names or n in names]
+        results += [synth(n, g, work, "owr_front_end") for n, g in FRONT_END if not names or n in names]
+        results += [outside(n, g, m, work, "owr_front_end") for n, g, m in FRONT_END_NEGATIVE
+                    if not names or n in names]
     sys.exit(0 if all(results) else 1)
 
 

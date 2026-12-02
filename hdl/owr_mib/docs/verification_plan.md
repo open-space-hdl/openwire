@@ -28,6 +28,7 @@ Simulator: GHDL.
 | `test_irq` (TC-MG-07) | Interrupt output follows enabled flags only | MG-RF-08, MG-IF-03 |
 | `test_ecc` (TC-MG-08) | ECC events of all four layer FIFOs counted per channel, DED flags, event flags, read and clear, global clear; injection commands arrive in the clock domain of each write side with one or two flipped bits, a command without SINGLE and DOUBLE injects nothing; single error in the register request and response FIFOs corrected; double error: write dropped, read ends with SLVERR (expected alert) | MG-ED-01, MG-ED-02, MG-BR-02 |
 | `test_read_after_write` (TC-MG-09) | Configurations `mgmt_fast`, `mgmt_slow` and `mgmt_very_fast`: 50 writes each followed by a read of the value; 60 back-to-back command writes all executed, with 500 MHz they fill the request FIFO and the bridge holds the write channels | MG-BR-01 |
+| `test_front_end` (TC-MG-10) | Configurations `samples_1_1` and `samples_8_2`: FRONT_END reads the transmit and receive samples per cycle and ignores writes; LINK_SPEED.INIT_DIV is ten times the transmit samples (10 Mb/s at 100 MHz) | MG-RF-09 |
 
 ## 4. Requirement coverage
 
@@ -43,6 +44,7 @@ Simulator: GHDL.
 | MG-RF-06 | TC-MG-01 |
 | MG-RF-07 | TC-MG-05, TC-MG-06 |
 | MG-RF-08 | TC-MG-07 |
+| MG-RF-09 | TC-MG-10 |
 | MG-BR-01 | TC-MG-09 |
 | MG-BR-02 | TC-MG-08 |
 | MG-ED-01, MG-ED-02 | TC-MG-08 |

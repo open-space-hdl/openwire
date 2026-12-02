@@ -8,6 +8,8 @@ hdl/owr_network/src/owr_network.vhd
 hdl/owr_mib/src/owr_mib_regs.vhd
 hdl/owr_mib/src/owr_mib_bridge.vhd
 hdl/owr_mib/src/owr_mib.vhd
+hdl/owr_front_end/src/owr_front_end_pkg.vhd
+hdl/owr_front_end/src/owr_front_end.vhd
 hdl/owr_encoding/src/owr_encoding_tx.vhd
 hdl/owr_encoding/src/owr_encoding_rx.vhd
 hdl/owr_encoding/src/owr_encoding.vhd

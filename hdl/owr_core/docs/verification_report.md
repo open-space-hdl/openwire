@@ -2,16 +2,18 @@
 
 ## 1. Test results
 
-Run on 2026-10-14 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20: `python run.py "*owr_core*"`.
+Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete
+regression `python run.py -p 3`, 283 of 283 tests passed.
 
 | Testbench | Tests | Passed |
 | --- | --- | --- |
-| `owr_core_tb` | 21 (15 in the default configuration; TC-CORE-14 in `no_services`, `time_codes_only`, `interrupts_only`; TC-CORE-15 in `link_start`, `auto_start`, `link_disabled`) | 21 |
-| `lint/synth_check.py` (TC-CORE-16) | 19 configurations that synthesise, 7 configurations outside the ranges | 26 |
+| `owr_core_tb` | 24 (15 in the default configuration; TC-CORE-14 in `no_services`, `time_codes_only`, `interrupts_only`; TC-CORE-15 in `link_start`, `auto_start`, `link_disabled`; TC-CORE-19 in `groups_8_8`, `groups_8_2`; TC-CORE-20 in `front_end_4_4`) | 24 |
+| `lint/synth_check.py` (TC-CORE-16) | 27 configurations that synthesise, 13 configurations outside the ranges | 40 |
 
 QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression without code coverage
 (`python run.py --questa -p 1`) on 2026-11-18 with Open Logic 4.8.0-ft.2 (release 0.1.1): all 21 tests of `owr_core_tb`
-pass. On 2026-10-16 with Open Logic 4.7.0-ft.6 and the same RTL they passed without code coverage and with it.
+pass. On 2026-10-16 with Open Logic 4.7.0-ft.6 and the same RTL they passed without code coverage and with it. The
+tests of the sample groups (TC-CORE-19, TC-CORE-20) have run in GHDL.
 
 ## 2. Summary
 
@@ -31,8 +33,10 @@ Generics of `owr_core` (simulated: in a test of the regression; synthesised: by 
 | `TimeCodes_g`, `Interrupts_g` | boolean | type | All four combinations (core A, core B in TC-CORE-14, instances of TC-NI-11) | All four combinations |
 | `IntTimerWidth_g` | 1 to 30 | type | 16 | 1, 16, 30 |
 | `LinkDisabled_g`, `LinkStart_g`, `AutoStart_g` | boolean | type | false; each true at core B (TC-CORE-15); `LinkStart_g` true in the MIB testbench | false; all true |
-| `RunDiv_g` | 1 to 255 | type | 1; 4 in the MIB testbench; run dividers 1, 2, 7 and 255 through LINK_SPEED (TC-EN-03) | 1, 255 |
+| `RunDiv_g` | 1 to 255 | type | 1; 4 in the MIB testbench; run dividers 1, 2, 7 and 255 through LINK_SPEED (TC-EN-03); with sample groups the smallest dividers that the far end decodes (TC-CORE-19, TC-CORE-20) | 1, 255 |
 | `SyncStages_g` | 2 to 4 | type | 2, 3, 4 (receive tests of `owr_encoding`) | 2, 4 |
+| `TxSamples_g`, `RxSamples_g` | 1 to 10 | type, `owr_core` (initial divider of N f at most 255, M f at least 13.2 MHz) | 1; 8 and 8, 8 and 2 (TC-CORE-19), 4 and 4 (TC-CORE-20); every value 1 to 10 in the tests of `owr_encoding` | 1 and 10, 10 and 1, 10 and 10, 8 and 8, 8 and 2, 2 and 2; 10 and 10 at 255 MHz; 0 and 11 stop, 5 at 511 MHz stops (initial divider 256) |
+| `RxLatency_g` | 0 to 15 | type, `owr_encoding` (disconnect time) | 0; 1 (sample line model); 3 from `owr_front_end_pkg` (TC-CORE-20); 15 (TC-EN-24) | 0, 15 at 100 MHz; 16 stops, 15 at 18 MHz stops (disconnect time) |
 
 The other generics of the modules are fixed inside the core or derived from its generics: `ReqDepth_g` 8 and
 `IndDepth_g` 16 of `owr_network_broadcast`, `ReqDepth_g` 16 and `ReadTimeoutClks_g` 1000 of `owr_mib_bridge`,
@@ -43,6 +47,7 @@ Measured values:
 
 | Item | Value |
 | --- | --- |
+| Run dividers of TC-CORE-19 and TC-CORE-20 (A at 100 MHz, B at 125 MHz) | `groups_8_8`: 4 and 4 (200 and 250 Mb/s); `groups_8_2`: 4 and 6 (200 and 167 Mb/s, B limited by the two receive samples of A); `front_end_4_4`: 2 and 2 (200 and 250 Mb/s) |
 | A to B, 20 packets of 1000 bytes at 100 Mb/s, B to A sending at the same time | 2.060 ms: 77.7 Mb/s user data, 97.1 % of the data character rate |
 | B to A, 20 packets of 600 bytes at 62.5 Mb/s, A to B sending at the same time | finished within 2.082 ms: 46.1 Mb/s or more, 92 % or more of the data character rate |
 

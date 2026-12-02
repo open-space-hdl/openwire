@@ -5,6 +5,9 @@
 Run on 2026-10-12 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20:
 `python run.py "*owr_pkg*" "*owr_cc_pulse*"`.
 
+Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete
+regression `python run.py -p 3`, 283 of 283 tests passed. The tests of this module are unchanged and pass.
+
 | Testbench | Tests | Passed |
 | --- | --- | --- |
 | `owr_pkg_tb` | 3 | 3 |

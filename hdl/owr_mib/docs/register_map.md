@@ -24,7 +24,7 @@ The ID register reads 0x4F575201.
 | 0x08 | [FIFO_DEPTHS](#fifo_depths) | Depths of the transmit and receive FIFOs in N-Chars |
 | 0x0C | [CLK_FREQ](#clk_freq) | Frequency of LinkClk |
 | 0x10 | [PORT_CTRL](#port_ctrl) | Port control: Data Link layer (ECSS 5.5.3a), Physical layer (ECSS 5.3.8) and port loopback (ECSS 5.6.10f) |
-| 0x14 | [LINK_SPEED](#link_speed) | Data signalling rate of the transmitter (ECSS 5.4.11): bit period in LinkClk cycles |
+| 0x14 | [LINK_SPEED](#link_speed) | Data signalling rate of the transmitter (ECSS 5.4.11): bit period in transmit samples |
 | 0x18 | [PORT_STATUS](#port_status) | Port status (ECSS 5.5.3b) |
 | 0x1C | [CREDIT](#credit) | Credit counters (ECSS 5.5.3b.3) |
 | 0x20 | [FIFO_LEVELS](#fifo_levels) | Fill levels of the FIFOs seen from LinkClk |
@@ -38,6 +38,7 @@ The ID register reads 0x4F575201.
 | 0x40 | [TIME_CODE](#time_code) | Time-code register (ECSS 5.6.4.3) |
 | 0x44 | [TC_SEND](#tc_send) | TIME-CODE.request (ECSS 6.1.2.2) |
 | 0x48 | [TC_COUNTS](#tc_counts) | Time-code counters (saturating) |
+| 0x4C | [FRONT_END](#front_end) | Samples of data and strobe per LinkClk cycle (cores without the register read 0: one) |
 | 0x50 | [INT_CTRL](#int_ctrl) | Distributed interrupt mode (ECSS 5.6.5.1d) |
 | 0x54 | [INT_TICK](#int_tick) | Tick of the interrupt timers |
 | 0x58 | [INT_HOLDOFF](#int_holdoff) | Minimum interval between two interrupt codes of one identifier (ECSS 5.6.5.4c, d) |
@@ -104,12 +105,12 @@ Address 0x10: Port control: Data Link layer (ECSS 5.5.3a), Physical layer (ECSS 
 
 ### LINK_SPEED
 
-Address 0x14: Data signalling rate of the transmitter (ECSS 5.4.11): bit period in LinkClk cycles.
+Address 0x14: Data signalling rate of the transmitter (ECSS 5.4.11): bit period in transmit samples.
 
 | Bits | Field | Access | Reset | Description |
 | --- | --- | --- | --- | --- |
 | 15:8 | INIT_DIV | RO | InitDiv | Bit period outside Run (10 Mb/s) |
-| 7:0 | RUN_DIV | RW | RunDiv_g | Bit period in the Run state (1 to 255, 0 is treated as 1) |
+| 7:0 | RUN_DIV | RW | RunDiv_g | Bit period in the Run state (1 to 255); values below ceil(TX_SAMPLES / 2) are treated as ceil(TX_SAMPLES / 2), 0 as 1 with one transmit sample |
 
 ### PORT_STATUS
 
@@ -241,6 +242,15 @@ Address 0x48: Time-code counters (saturating).
 | --- | --- | --- | --- | --- |
 | 31:16 | INVALID | RC | 0 | Invalid time-codes received |
 | 15:0 | VALID | RC | 0 | Valid time-codes received |
+
+### FRONT_END
+
+Address 0x4C: Samples of data and strobe per LinkClk cycle (cores without the register read 0: one).
+
+| Bits | Field | Access | Reset | Description |
+| --- | --- | --- | --- | --- |
+| 15:8 | RX_SAMPLES | RO | RxSamples_g | Receive samples per LinkClk cycle |
+| 7:0 | TX_SAMPLES | RO | TxSamples_g | Transmit samples per LinkClk cycle: the unit of LINK_SPEED is the LinkClk period divided by this number |
 
 ### INT_CTRL
 

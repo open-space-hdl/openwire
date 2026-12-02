@@ -17,7 +17,9 @@
 --   (FarEnd_v.rxErrors) and the decoder searches for the next Null. After a time without an edge
 --   (FarEnd_v.setRxTimeout, default 2 us) the decoder also searches for the next Null (transmitter of
 --   the port reset).
--- - Line effects (skew, jitter, attenuation) are not modelled; the bit period is exact.
+-- - Attenuation is not modelled. Skew and jitter of the transmitter are set with FarEnd_v.setSkew and
+--   FarEnd_v.setJitter (strobe edges later by the skew, every edge later by a uniformly distributed time from 0 to
+--   the jitter); the jitter must stay below the bit period. The bit period is exact.
 --
 -- Documentation: docs/conventions.md (section Verification)
 
@@ -27,6 +29,7 @@
 library ieee;
     use ieee.std_logic_1164.all;
     use ieee.numeric_std.all;
+    use ieee.math_real.all;
 
 library work;
     use work.owr_tb_ds_pkg.all;
@@ -67,6 +70,22 @@ begin
         variable Enc_v    : TbBits_t;
         variable Mode_v   : TbTxMode_t;
         variable Period_v : time;
+        variable Skew_v   : time;
+        variable Jitter_v : time;
+        variable OldD_v   : std_logic;
+        variable OldS_v   : std_logic;
+        variable Seed1_v  : positive  := 17;
+        variable Seed2_v  : positive  := 4711 + Index_g;
+        variable Rand_v   : real;
+
+        -- Random delay of an edge from 0 to the jitter
+        impure function jitterDelay return time is
+        begin
+            uniform(Seed1_v, Seed2_v, Rand_v);
+            return Rand_v * Jitter_v;
+        end function;
+
+    -- Comment for the style checker: functions above, statements below
     begin
         DOut <= '0';
         SOut <= '0';
@@ -99,7 +118,12 @@ begin
                 FarEnd_v.countSent(Index_g, Char_v.Kind);
                 Enc_v := tbEncode(Char_v, Acc_v);
 
+                Skew_v   := FarEnd_v.getSkew(Index_g);
+                Jitter_v := FarEnd_v.getJitter(Index_g);
+
                 for i in 0 to Enc_v.Len - 1 loop
+                    OldD_v := D_v;
+                    OldS_v := S_v;
                     if FarEnd_v.takeSimultaneous(Index_g) then
                         D_v := not D_v;
                         S_v := not S_v;
@@ -108,8 +132,17 @@ begin
                     else
                         D_v := Enc_v.Bits(i);
                     end if;
-                    DOut <= D_v;
-                    SOut <= S_v;
+                    if Skew_v = 0 ns and Jitter_v = 0 ns then
+                        DOut <= D_v;
+                        SOut <= S_v;
+                    else
+                        if D_v /= OldD_v then
+                            DOut <= transport D_v after jitterDelay;
+                        end if;
+                        if S_v /= OldS_v then
+                            SOut <= transport S_v after Skew_v + jitterDelay;
+                        end if;
+                    end if;
                     FarEnd_v.setTxEdge(Index_g);
                     wait for Period_v;
                 end loop;

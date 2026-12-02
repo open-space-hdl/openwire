@@ -22,6 +22,7 @@ library work;
     use work.owr_tb_ds_pkg.all;
     use work.owr_tb_farend_pkg.all;
     use work.owr_core_tb_pkg.all;
+    use work.owr_front_end_pkg.all;
 
 ---------------------------------------------------------------------------------------------------
 -- Entity
@@ -32,11 +33,16 @@ entity owr_core_tb_node is
         UserHalf_g     : time;
         MgmtHalf_g     : time;
         LinkFreq_g     : real;
-        TimeCodes_g    : boolean := true;
-        Interrupts_g   : boolean := true;
-        LinkDisabled_g : boolean := false;
-        LinkStart_g    : boolean := false;
-        AutoStart_g    : boolean := false;
+        TimeCodes_g    : boolean  := true;
+        Interrupts_g   : boolean  := true;
+        LinkDisabled_g : boolean  := false;
+        LinkStart_g    : boolean  := false;
+        AutoStart_g    : boolean  := false;
+        -- Samples per cycle; with more than one the sample groups pass the sample line model or, with FrontEnd_g,
+        -- the generic front end owr_front_end
+        TxSamples_g    : positive := 1;
+        RxSamples_g    : positive := 1;
+        FrontEnd_g     : boolean  := false;
         TxVvc_g        : natural;
         RxVvc_g        : natural;
         AxiVvc_g       : natural;
@@ -95,10 +101,70 @@ architecture sim of owr_core_tb_node is
     signal RValid    : std_logic;
     signal RReady    : std_logic;
 
+    -- Line and sample groups
+    signal TxSmpClk : std_logic                                  := '0';
+    signal RxSmpClk : std_logic                                  := '0';
+    signal CoreDOut : std_logic;
+    signal CoreSOut : std_logic;
+    signal CoreDIn  : std_logic;
+    signal CoreSIn  : std_logic;
+    signal SmpDOut  : std_logic_vector(TxSamples_g - 1 downto 0);
+    signal SmpSOut  : std_logic_vector(TxSamples_g - 1 downto 0);
+    signal SmpDIn   : std_logic_vector(RxSamples_g - 1 downto 0) := (others => '0');
+    signal SmpSIn   : std_logic_vector(RxSamples_g - 1 downto 0) := (others => '0');
+    signal FeReady  : std_logic                                  := '1';
+    signal CoreRst  : std_logic;
+
+    constant LinkPeriod_c : time    := 2 * LinkHalf_g;
+    constant Groups_c     : boolean := TxSamples_g > 1 or RxSamples_g > 1 or FrontEnd_g;
+
+    -- Receive latency in LinkClk cycles: the sample line model one cycle, the generic front end as documented in its
+    -- package
+    function rxLatency return natural is
+    begin
+        if FrontEnd_g then
+            return frontEndRxLatency(RxSamples_g);
+        elsif RxSamples_g > 1 then
+            return 1;
+        end if;
+        return 0;
+    end function;
+
 begin
 
     UserClk_i <= not UserClk_i after UserHalf_g;
-    LinkClk_i <= not LinkClk_i after LinkHalf_g;
+
+    g_clk : if not FrontEnd_g generate
+        LinkClk_i <= not LinkClk_i after LinkHalf_g;
+    end generate;
+
+    -- LinkClk and the phase-aligned sample clocks of the front end: all edges of a cycle scheduled at once
+    g_clk_front_end : if FrontEnd_g generate
+
+        p_clk : process is
+        begin
+
+            loop
+                LinkClk_i <= transport '1';
+                LinkClk_i <= transport '0' after LinkHalf_g;
+
+                for k in 0 to TxSamples_g - 1 loop
+                    TxSmpClk <= transport '1' after (k * LinkPeriod_c) / TxSamples_g;
+                    TxSmpClk <= transport '0' after (k * LinkPeriod_c) / TxSamples_g + LinkPeriod_c / (2 * TxSamples_g);
+                end loop;
+
+                for k in 0 to RxSamples_g - 1 loop
+                    RxSmpClk <= transport '1' after (k * LinkPeriod_c) / RxSamples_g;
+                    RxSmpClk <= transport '0' after (k * LinkPeriod_c) / RxSamples_g + LinkPeriod_c / (2 * RxSamples_g);
+                end loop;
+
+                wait for LinkPeriod_c;
+            end loop;
+
+        end process;
+
+    end generate;
+
     MgmtClk_i <= not MgmtClk_i after MgmtHalf_g;
     UserClk   <= UserClk_i;
     LinkClk   <= LinkClk_i;
@@ -110,10 +176,13 @@ begin
             Interrupts_g   => Interrupts_g,
             LinkDisabled_g => LinkDisabled_g,
             LinkStart_g    => LinkStart_g,
-            AutoStart_g    => AutoStart_g
+            AutoStart_g    => AutoStart_g,
+            TxSamples_g    => TxSamples_g,
+            RxSamples_g    => RxSamples_g,
+            RxLatency_g    => rxLatency
         )
         port map (
-            Rst               => Rst,
+            Rst               => CoreRst,
             UserClk           => UserClk_i,
             LinkClk           => LinkClk_i,
             MgmtClk           => MgmtClk_i,
@@ -161,13 +230,81 @@ begin
             S_AxiLite_RValid  => RValid,
             S_AxiLite_RReady  => RReady,
             Irq               => Obs.Irq,
-            Spw_DOut          => Spw_DOut,
-            Spw_SOut          => Spw_SOut,
-            Spw_DIn           => Spw_DIn,
-            Spw_SIn           => Spw_SIn,
+            Spw_DOut          => CoreDOut,
+            Spw_SOut          => CoreSOut,
+            Spw_DIn           => CoreDIn,
+            Spw_SIn           => CoreSIn,
+            Smp_DOut          => SmpDOut,
+            Smp_SOut          => SmpSOut,
+            Smp_DIn           => SmpDIn,
+            Smp_SIn           => SmpSIn,
             Phy_TxEn          => Obs.PhyTxEn,
             Phy_RxEn          => Obs.PhyRxEn
         );
+
+    -- The core is held in reset until the front end delivers groups
+    CoreRst <= Rst or not FeReady;
+
+    -- One sample per cycle: the lines of the core
+    g_direct : if not Groups_c generate
+        Spw_DOut <= CoreDOut;
+        Spw_SOut <= CoreSOut;
+        CoreDIn  <= Spw_DIn;
+        CoreSIn  <= Spw_SIn;
+    end generate;
+
+    -- Sample groups through the sample line model
+    g_line : if Groups_c and not FrontEnd_g generate
+        CoreDIn <= '0';
+        CoreSIn <= '0';
+
+        i_line : entity work.owr_tb_line_model
+            generic map (
+                ClkPeriod_g => LinkPeriod_c,
+                TxSamples_g => TxSamples_g,
+                RxSamples_g => RxSamples_g
+            )
+            port map (
+                Clk       => LinkClk_i,
+                Smp_DOut  => SmpDOut,
+                Smp_SOut  => SmpSOut,
+                Line_DOut => Spw_DOut,
+                Line_SOut => Spw_SOut,
+                Line_DIn  => Spw_DIn,
+                Line_SIn  => Spw_SIn,
+                Smp_DIn   => SmpDIn,
+                Smp_SIn   => SmpSIn
+            );
+
+    end generate;
+
+    -- Sample groups through the generic front end
+    g_front_end : if FrontEnd_g generate
+        CoreDIn <= '0';
+        CoreSIn <= '0';
+
+        i_front_end : entity work.owr_front_end
+            generic map (
+                TxSamples_g => TxSamples_g,
+                RxSamples_g => RxSamples_g
+            )
+            port map (
+                Clk        => LinkClk_i,
+                Rst        => Rst,
+                TxSmpClk   => TxSmpClk,
+                RxSmpClk   => RxSmpClk,
+                Smp_DOut   => SmpDOut,
+                Smp_SOut   => SmpSOut,
+                Smp_DIn    => SmpDIn,
+                Smp_SIn    => SmpSIn,
+                Spw_DOut   => Spw_DOut,
+                Spw_SOut   => Spw_SOut,
+                Spw_DIn    => Spw_DIn,
+                Spw_SIn    => Spw_SIn,
+                Stat_Ready => FeReady
+            );
+
+    end generate;
 
     i_tx_vvc : entity work.owr_tb_axis_master
         generic map (

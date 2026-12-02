@@ -49,11 +49,15 @@ entity owr_core_tb is
     generic (
         runner_cfg      : string;
         -- Broadcast services and reset values of LinkDisabled, LinkStart and AutoStart of core B
-        TimeCodesB_g    : boolean := true;
-        InterruptsB_g   : boolean := true;
-        LinkDisabledB_g : boolean := false;
-        LinkStartB_g    : boolean := false;
-        AutoStartB_g    : boolean := false
+        TimeCodesB_g    : boolean  := true;
+        InterruptsB_g   : boolean  := true;
+        LinkDisabledB_g : boolean  := false;
+        LinkStartB_g    : boolean  := false;
+        AutoStartB_g    : boolean  := false;
+        -- Samples per cycle of both cores (A: LinkClk 100 MHz, B: 125 MHz), generic front end
+        TxSamples_g     : positive := 1;
+        RxSamples_g     : positive := 1;
+        FrontEnd_g      : boolean  := false
     );
 end entity;
 
@@ -76,6 +80,31 @@ architecture sim of owr_core_tb is
     signal LinkMode : std_logic  := '0';
     signal Cut      : std_logic  := '0';
     signal Glitch   : std_logic  := '0';
+
+    -- Smallest run divider of a transmitter with the transmit sample period txPeriod whose bits the receiver with the
+    -- clock period rxClk decodes (EN-RX-08: 1.2 receive sample periods and, with more than three receive samples,
+    -- one third of a clock period)
+    function fastestDiv (
+        txPeriod : time;
+        rxClk    : time) return natural is
+        variable Min_v : time;
+        variable Div_v : natural;
+    begin
+        Min_v := (12 * rxClk) / (10 * RxSamples_g);
+        if RxSamples_g > 3 and Min_v < rxClk / 3 then
+            Min_v := rxClk / 3;
+        end if;
+        Div_v := (TxSamples_g + 1) / 2;
+
+        while Div_v * txPeriod < Min_v loop
+            Div_v := Div_v + 1;
+        end loop;
+
+        return Div_v;
+    end function;
+
+    constant DivA_c : natural := fastestDiv(10 ns / TxSamples_g, 8 ns);
+    constant DivB_c : natural := fastestDiv(8 ns / TxSamples_g, 10 ns);
 
 begin
 
@@ -285,6 +314,25 @@ begin
                                    "A to B");
                 axistream_expect(AXISTREAM_VVCT, VvcBRx_c, owrCountPacket((i * 61 + first) mod 300, i + first),
                                  "A to B");
+            end loop;
+
+        end procedure;
+
+        -- Packets of 0 to 300 bytes in both directions at the same time
+        procedure sendPacketsBoth (
+            n     : natural;
+            first : natural) is
+        begin
+
+            for i in 0 to n - 1 loop
+                axistream_transmit(AXISTREAM_VVCT, VvcATx_c, owrCountPacket((i * 61 + first) mod 301, i + first),
+                                   "A to B");
+                axistream_expect(AXISTREAM_VVCT, VvcBRx_c, owrCountPacket((i * 61 + first) mod 301, i + first),
+                                 "A to B");
+                axistream_transmit(AXISTREAM_VVCT, VvcBTx_c, owrCountPacket((i * 37 + first) mod 301, i + first + 7),
+                                   "B to A");
+                axistream_expect(AXISTREAM_VVCT, VvcARx_c, owrCountPacket((i * 37 + first) mod 301, i + first + 7),
+                                 "B to A");
             end loop;
 
         end procedure;
@@ -725,6 +773,64 @@ begin
                 axistream_expect(AXISTREAM_VVCT, VvcBRx_c, owrCountPacket(100, 9), "packet after the long one");
                 await_completion(AXISTREAM_VVCT, VvcBRx_c, 1 ms, "packet after the long one");
                 log(ID_SEQUENCER, "prefix of " & to_string(OwrLongBytes(VvcBRx_c)) & " bytes at B, rest discarded at A");
+            elsif run("test_group_link") then
+                -- TC-CORE-19
+                regCheck(A_c, RegFrontEnd_c, std_logic_vector(to_unsigned(RxSamples_g * 256 + TxSamples_g, 32)),
+                         "FRONT_END of A");
+                regCheck(B_c, RegFrontEnd_c, std_logic_vector(to_unsigned(RxSamples_g * 256 + TxSamples_g, 32)),
+                         "FRONT_END of B");
+                -- Link start at the initial rate: the far-end model decodes the line of A
+                FarEnd_v.rxClear(Far_c);
+                FarEnd_v.setLogNulls(Far_c, true);
+                startLink(DivA_c, DivB_c);
+                T_v := FarEnd_v.edgeGet(Far_c, 2).T - FarEnd_v.edgeGet(Far_c, 1).T;
+                check_value(T_v, 100 ns, error, "initial bit period of A at the line");
+                log(ID_SEQUENCER, "run dividers A " & to_string(DivA_c) & ", B " & to_string(DivB_c));
+                sendPacketsBoth(20, 0);
+                await_completion(AXISTREAM_VVCT, VvcBRx_c, 20 ms, "A to B");
+                await_completion(AXISTREAM_VVCT, VvcARx_c, 20 ms, "B to A");
+
+                -- Time-codes from A
+                for i in 1 to 8 loop
+                    bcReq(A_c, 0, i);
+                    wait for 1 us;
+                end loop;
+
+                wait for 2 us;
+                check_value(FarEnd_v.rxCount(IndB_c), 8, error, "8 valid time-codes indicated at B");
+                regCheck(B_c, RegTimeCode_c, x"00000008", "time-code register of B");
+                regCheck(A_c, RegErrors_c, x"00000000", "no error at A");
+                regCheck(B_c, RegErrors_c, x"00000000", "no error at B");
+                -- Line cut in a packet: both ports restart, the packet ends with an EEP, the next packet is complete
+                axistream_transmit(AXISTREAM_VVCT, VvcATx_c, owrCountPacket(2000, 0), "packet 0");
+                axistream_transmit(AXISTREAM_VVCT, VvcATx_c, owrCountPacket(100, 1), "packet 1");
+                axistream_receive(AXISTREAM_VVCT, VvcBRx_c, "packet 0 (truncated)");
+                Cmd_v := get_last_received_cmd_idx(AXISTREAM_VVCT, VvcBRx_c);
+                axistream_expect(AXISTREAM_VVCT, VvcBRx_c, owrCountPacket(100, 1), "packet 1");
+                wait for 5 us;
+                Cut   <= '1';
+                wait for 2 us;
+                Cut   <= '0';
+                waitState(A_c, StateRun_c, 200 us, "A after the cut");
+                waitState(B_c, StateRun_c, 50 us, "B after the cut");
+                await_completion(AXISTREAM_VVCT, VvcBRx_c, 5 ms, "packets after the cut");
+                fetch_result(AXISTREAM_VVCT, VvcBRx_c, Cmd_v, Res_v, "truncated packet");
+                check_value(Res_v.data_length >= 2 and Res_v.data_array(Res_v.data_length - 1) = x"01", error,
+                            "packet 0 truncated and terminated by an EEP");
+                sendPacketsBoth(10, 50);
+                await_completion(AXISTREAM_VVCT, VvcBRx_c, 20 ms, "A to B after the restart");
+                await_completion(AXISTREAM_VVCT, VvcARx_c, 20 ms, "B to A after the restart");
+
+            elsif run("test_group_front_end") then
+                -- TC-CORE-20
+                startLink(DivA_c, DivB_c);
+                log(ID_SEQUENCER, "run dividers A " & to_string(DivA_c) & ", B " & to_string(DivB_c));
+                sendPacketsBoth(10, 0);
+                await_completion(AXISTREAM_VVCT, VvcBRx_c, 20 ms, "A to B");
+                await_completion(AXISTREAM_VVCT, VvcARx_c, 20 ms, "B to A");
+                regCheck(A_c, RegErrors_c, x"00000000", "no error at A");
+                regCheck(B_c, RegErrors_c, x"00000000", "no error at B");
+                regCheck(A_c, RegLinkCounts_c, x"00000001", "no restart");
             end if;
 
         end loop;
@@ -738,7 +844,10 @@ begin
             InterruptsB_g   => InterruptsB_g,
             LinkDisabledB_g => LinkDisabledB_g,
             LinkStartB_g    => LinkStartB_g,
-            AutoStartB_g    => AutoStartB_g
+            AutoStartB_g    => AutoStartB_g,
+            TxSamples_g     => TxSamples_g,
+            RxSamples_g     => RxSamples_g,
+            FrontEnd_g      => FrontEnd_g
         )
         port map (
             Rst      => Rst,
