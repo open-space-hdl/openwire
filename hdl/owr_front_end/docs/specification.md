@@ -51,4 +51,4 @@ line itself.
 
 Integration constraints: the sample clocks and `LinkClk` come from one PLL, phase aligned, with the exact integer
 ratios; the inputs are asynchronous (`set_false_path` from `Spw_DIn`, `Spw_SIn`); the output flip-flops are placed in
-the I/O blocks; the receive latency measured in TC-FE-02 is the value of `RxLatency_g` of the core.
+the I/O blocks; `RxLatency_g` of the core is `owr_front_end_pkg.frontEndRxLatency(RxSamples_g)`.

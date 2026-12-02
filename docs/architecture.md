@@ -306,8 +306,8 @@ target modules that use vendor primitives and are not part of `owr_core`.
 | ID | Block | Responsibility | Open Logic | ECSS |
 | --- | --- | --- | --- | --- |
 | FE-1 | Generic front end (`owr_front_end`) | Serialiser and deserialiser in fabric flip-flops at `TxSamples_g` and `RxSamples_g` times the port clock, single-ended data and strobe, triplicated input synchroniser | `olo_base_cc_n2xn`, `olo_base_cc_xn2n`, `olo_base_wconv_n2xn`, `olo_base_wconv_xn2n`, `olo_intf_sync` | none owned (6.4 for PH-1) |
-| FE-2 | Versal front end (`owr_front_end_versal`) | LVDS data and strobe through the XPHY of the XPIO banks (Advanced IO Wizard, asynchronous application): eight samples per cycle in both directions, port clock from the XPLL | `olo_base_reset_gen` | none owned (5.3.6, 6.4 for PH-1) |
-| FE-3 | PolarFire front end (`owr_front_end_polarfire`) | LVDS data and strobe through the IOD of PolarFire and PolarFire SoC: transmit gearing with eight samples per cycle, receive DDR registers with two samples per cycle, port clock from the transmit CCC | `olo_base_reset_gen` | none owned (5.3.6, 6.4 for PH-1) |
+| FE-2 | Versal front end (`owr_front_end_versal`) | LVDS data and strobe through the double data rate registers of the I/O logic (ODDRE1, IDDRE1): two samples per cycle in both directions | none | none owned (5.3.6, 6.4 for PH-1) |
+| FE-3 | PolarFire front end (`owr_front_end_polarfire`) | LVDS data and strobe through the IOD of PolarFire and PolarFire SoC: transmit gearing with eight samples per cycle, receive DDR registers with two samples per cycle, port clock from the transmit CCC | none | none owned (5.3.6, 6.4 for PH-1) |
 
 ### 7.6 Management
 
@@ -329,7 +329,7 @@ target modules that use vendor primitives and are not part of `owr_core`.
 | `olo_intf_sync` | EN-2, FE-1 | Triplicated synchroniser of the data and strobe inputs and of the receive sample groups |
 | `olo_base_cc_n2xn`, `olo_base_cc_xn2n` | FE-1 | Crossing of the sample groups between `LinkClk` and the phase-aligned sample clocks |
 | `olo_base_wconv_xn2n`, `olo_base_wconv_n2xn` | FE-1 | Serialisation and deserialisation of the sample groups |
-| `olo_base_reset_gen` | MG-4, FE-2, FE-3 | Triplicated reset synchroniser per clock domain |
+| `olo_base_reset_gen` | MG-4 | Triplicated reset synchroniser per clock domain |
 | `olo_base_arb_prio` | NI-3, NI-4 | Priority of broadcast requests and of pending interrupt codes |
 | `olo_axi_lite_slave` | MG-2 | AXI4-Lite access to the register file |
 
@@ -354,7 +354,7 @@ names its ECSS clauses, so the traceability matrix of section 10 is checked by `
 | Unit | One block or one layer (for example EN-2, DL-3) | `<entity>_th.vhd` (clocks, DUT, models) and `<entity>_tb.vhd` (VUnit runner, one `run("test_...")` per test of the verification plan) | UVVM checks and scoreboards, directed tests at the block ports |
 | Layer | Encoding and Data Link layer of one port against a far-end model at character level | Data-Strobe model of the far end: sends any character sequence (also illegal ones) with a configurable bit rate, skew between data and strobe and edge jitter, injects parity errors, simultaneous transitions and disconnects; decodes and logs every character the port sends. With several samples per cycle a sample line model between the port and the far end converts the line signals into sample groups and back | Character order, timing of the state machine, flow control, error recovery, bit recovery at every position in a group |
 | Core | Two cores back to back through a link model, and one core against the far-end model | AXI4-Stream VVCs on the packet ports, AXI4-Lite VVC on the MIB, link model with propagation delay, bit errors and disconnects; cores with sample groups through the sample line model or through FE-1 | Packet integrity and order, time-codes and interrupts end to end, MIB programming sequences, recovery after every injected error, throughput |
-| Target | A front-end adapter alone and with the core against the far-end model at the pins | Simulation models of the vendor (AMD Vivado simulator with the XPHY model, QuestaSim with the PolarFire library) | Sample order, start at 10 Mb/s, run rates, packets, disconnect time at the pins, reset and ready |
+| Target | A front-end adapter alone and with the core against the far-end model at the pins | Simulation models of the vendor (AMD Vivado simulator with the unisim library, QuestaSim with the PolarFire library) | Sample order, start at 10 Mb/s, run rates, packets, disconnect time at the pins, reset and ready |
 
 ### Framework
 

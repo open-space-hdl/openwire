@@ -20,9 +20,9 @@ QuestaSim.
 
 | Test ID | Description | Requirements |
 | --- | --- | --- |
-| `test_tx_order` (TC-FE-01) | Groups with a single edge at every sample position: the line edge appears k transmit sample periods after the group start plus a constant latency; data and strobe '0' until the first group | FE-IF-01, FE-RS-01 |
-| `test_rx_groups` (TC-FE-02) | Line edges of the far-end model at every position of the sample grid and between two groups: the edge appears in the expected sample of a group with a constant latency (reported as the value for `RxLatency_g`); edges 1.2 receive sample periods apart and more appear in different samples | FE-IF-02 |
-| `test_continuity` (TC-FE-03) | 20000 random groups in both directions: the line carries every transmit sample once, in order, without gap; the receive groups carry every line sample once; `Stat_Ready` stays set | FE-IF-01, FE-IF-02, FE-IF-03 |
+| `test_tx_order` (TC-FE-01) | Pseudo-random transmit groups starting with a marker sample: the line, sampled in the middle of each transmit sample period, carries every sample in order with a constant latency; data and strobe '0' before the first group | FE-IF-01, FE-RS-01 |
+| `test_rx_groups` (TC-FE-02) | A pseudo-random sample stream on the line, one sample per receive sample period: every line sample appears once and in order in the groups with a constant latency; the latency in whole `LinkClk` cycles beyond a direct asynchronous input equals `owr_front_end_pkg.frontEndRxLatency` (the value for `RxLatency_g`) | FE-IF-02, FE-IF-03 |
+| `test_continuity` (TC-FE-03) | 20000 cycles of pseudo-random samples in both directions: the line carries every transmit sample once, in order, without gap; the receive groups carry every line sample once; `Stat_Ready` stays set | FE-IF-01, FE-IF-02, FE-IF-03 |
 | `test_reset` (TC-FE-04) | Reset in the middle of traffic: outputs '0' during and after the reset until the next group, `Stat_Ready` cleared and set again, constant latency after the restart | FE-RS-01, FE-IF-03 |
 | TC-FE-05 (`lint/synth_check.py`) | GHDL synthesis of `owr_front_end` with N, M = 2/2, 10/10, 8/2, 2/8; outside the range (1 and 11) the elaboration stops | FE-CF-01 |
 

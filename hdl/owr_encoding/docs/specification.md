@@ -60,7 +60,7 @@ All blocks run in `LinkClk`. With one receive sample per cycle the data and stro
 | EN-RX-06 | Disconnect detection shall be enabled by the first edge on data or strobe after Receive Enable is asserted; a disconnect shall be reported when no edge occurred at the line for more than 727 ns and at most 1 us, the receive latency of the front end (`RxLatency_g` clock cycles) included. | 5.4.8 |
 | EN-RX-07 | After an error the receiver shall pass no further character and report no further error until Receive Enable is de-asserted. | 5.4.2c |
 | EN-RX-08 | The receiver shall decode a far-end data signalling rate with consecutive bit transitions at least 1.2 receive sample periods apart and, with more than three receive samples per cycle, at least one third of a clock period apart, down to the minimum rate allowed by the disconnect time. | 5.3.7.2j, 5.4.10.2, 5.4.10.3, 5.4.10.4a |
-| EN-RX-09 | More than three bit transitions in one receive group shall be a receive error, reported as a parity error event; EN-RX-07 then applies. | 5.4.2c, 5.4.2f |
+| EN-RX-09 | While gotNull is asserted, more than three bit transitions in one receive group shall be a receive error, reported as a parity error event, and EN-RX-07 shall apply; before gotNull the search for the first Null shall restart. | 5.4.2c, 5.4.2f, 5.4.6 |
 | EN-RX-10 | The receiver shall decode up to three recovered bits per clock cycle in their order with the behaviour of EN-RX-02 to EN-RX-07, and pass at most one character or error event per clock cycle. | 5.4.2b, 5.4.3, 5.4.6 |
 
 ### 2.4 Port loopback (EN-3)

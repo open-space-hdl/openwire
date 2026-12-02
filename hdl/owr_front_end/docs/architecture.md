@@ -61,7 +61,7 @@ core in reset until then. The Open Logic crossings require different clock frequ
 | Item | Value |
 | --- | --- |
 | Transmit latency | Constant after `Stat_Ready`: crossing and serialiser, measured in TC-FE-01 |
-| Receive latency | Constant after `Stat_Ready`: synchroniser, deserialiser and crossing, measured in TC-FE-02; the value for `RxLatency_g` of the core |
+| Receive latency | Constant after `Stat_Ready`: synchroniser, deserialiser and crossing; in whole `LinkClk` cycles beyond a direct asynchronous input 4 for two receive samples, 3 for three to five, 2 for six to ten (`owr_front_end_pkg.frontEndRxLatency`, the value for `RxLatency_g` of the core, checked in TC-FE-02) |
 | Sample rate | N x f (transmit), M x f (receive), limited by the fabric flip-flops and the I/O buffers of the target |
 
 ## 7. Protection

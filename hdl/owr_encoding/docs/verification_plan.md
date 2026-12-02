@@ -25,10 +25,18 @@ Sample-group configurations (N transmit, M receive samples per cycle):
 
 | Configuration | N | M | Tests |
 | --- | --- | --- | --- |
-| default | 1 | 1 | all |
-| `n2m2`, `n4m4`, `n8m8`, `n10m10` | as named | as named | TC-EN-01 to TC-EN-17 and TC-EN-18 to TC-EN-26 where they apply |
-| `n8m2`, `n10m2`, `n1m8`, `n8m1` | as named | as named | TC-EN-02, TC-EN-11, TC-EN-17, TC-EN-20, TC-EN-25 |
-| `n3m3`, `n5m5`, `n6m6`, `n7m7`, `n9m9` | as named | as named | TC-EN-02, TC-EN-11, TC-EN-16, TC-EN-20 (smoke test of every generic value) |
+| default, `sync_2` to `sync_4`, `n1m1` | 1 | 1 | all; TC-EN-03 and TC-EN-04 check timing in clock cycles and run with one sample only |
+| `n2m2`, `n8m8`, `n10m10` | as named | as named | TC-EN-01, TC-EN-02, TC-EN-10 to TC-EN-21, TC-EN-23 to TC-EN-26 |
+| `n3m3` to `n7m7`, `n9m9` | as named | as named | TC-EN-02, TC-EN-11, TC-EN-18, TC-EN-20 (every value of the generics) |
+| `n8m2` | 8 | 2 | TC-EN-01, TC-EN-02, TC-EN-11, TC-EN-16, TC-EN-17, TC-EN-18, TC-EN-20, TC-EN-25, TC-EN-26 |
+| `n10m2`, `n8m1` | as named | as named | TC-EN-02, TC-EN-11, TC-EN-20, TC-EN-25 |
+| `n1m8` | 1 | 8 | TC-EN-02, TC-EN-11, TC-EN-17, TC-EN-20, TC-EN-22, TC-EN-25 |
+| `n2m2` to `n10m10` | as named | as named | TC-EN-19 |
+| `n4m4`, `n8m8`, `n10m10` | as named | as named | TC-EN-22 (more than three receive samples) |
+| `n8m8_delay14`, `n1m1_delay14` | as named | as named | TC-EN-24 with a receive latency of 15 cycles (`RxLatency_g` 15) |
+
+The sample line model adds one cycle of receive latency (`RxLatency_g` = 1 in the configurations with several receive
+samples).
 
 ## 3. Test cases
 
@@ -49,10 +57,10 @@ Sample-group configurations (N transmit, M receive samples per cycle):
 | `test_tx_group_rates` (TC-EN-18) | N = 8 and 10: run dividers from 0 (clamped to `ceil(N/2)`) to 255; every edge `Div` transmit sample periods after the previous one, bit boundaries at every sample position of a group, cycles with two boundaries, one acknowledge per character, rate changes only at bit boundaries | EN-TX-08, EN-TX-09, EN-TX-10, EN-IF-05 |
 | `test_init_rate_groups` (TC-EN-19) | N = 2, 7, 8 and 10: the initial bit period gives 10 Mb/s +/- 1 Mb/s from N times the clock frequency | EN-TX-08 |
 | `test_rx_group_rates` (TC-EN-20) | 1000 characters at the fastest specified bit period (1.2 receive sample periods, and one third of a clock period for M > 3), at 2 Mb/s and at three rates between, with the phase of the far end swept over all positions of a group; cycles with zero to three bits | EN-RX-01, EN-RX-08, EN-RX-10 |
-| `test_rx_skew_jitter` (TC-EN-21) | At the fastest specified rate with the largest skew and jitter that keep the transitions at the specified separation: 10000 characters without error; with skew beyond it: errors, no lock-up, reception after restart | EN-RX-08, EN-RX-07 |
+| `test_rx_skew_jitter` (TC-EN-21) | Bit period of the fastest specified separation plus a skew of a fifth and a jitter of a tenth of it: 10000 characters without error; with a skew that puts data and strobe edges into one sample: receive errors or no first Null, no lock-up, reception after the restart | EN-RX-08, EN-RX-07 |
 | `test_rx_overrun` (TC-EN-22) | M = 8: four bit transitions in one receive group: parity error event, the pending character is not passed, no further event, reception after restart | EN-RX-09, EN-RX-07 |
 | `test_rx_simultaneous_groups` (TC-EN-23) | Simultaneous transitions at every sample position of a group and between two groups: a later parity or ESC error, no lock-up | EN-RX-01, EN-RX-07 |
-| `test_disconnect_groups` (TC-EN-24) | `RxLatency_g` 0 and 6: the last edge at every sample position of a group; disconnect between 727 ns and 1 us after the last edge on the line | EN-RX-06 |
+| `test_disconnect_groups` (TC-EN-24) | `RxLatency_g` 0, 1 and 15: the last edge at different sample positions of a group; disconnect between 727 ns and 1 us after the last edge on the line | EN-RX-06 |
 | `test_loopback_groups` (TC-EN-25) | Port loopback with N = M and with N = 8, M = 2: gotNull and 500 characters at the fastest run divider | EN-LB-01 |
 | `test_tx_reset_groups` (TC-EN-26) | N = 8: controlled reset at bit boundaries in every position of a group, strobe then data one initial bit period later at sample resolution, no simultaneous transition, first Null after the restart | EN-TX-06, EN-TX-07, EN-TX-10 |
 

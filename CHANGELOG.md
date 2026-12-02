@@ -6,7 +6,33 @@ feature and a patch version for a fix.
 
 ## [Unreleased]
 
+### Added
+
+- Sample groups: the Encoding layer exchanges data and strobe as groups of `TxSamples_g` transmit and `RxSamples_g`
+  receive samples per `LinkClk` cycle (1 to 10, default 1), so that DDR registers and the serialisers of the I/O raise
+  the data signalling rate above one bit per clock cycle. The transmitter places every bit edge on a sample and sends
+  at most two bits per cycle; the receiver decodes up to three bits per cycle. New ports `Smp_DOut`, `Smp_SOut`,
+  `Smp_DIn`, `Smp_SIn` of `owr_core`; `Spw_DOut`, `Spw_SOut`, `Spw_DIn`, `Spw_SIn` keep their function with one
+  sample per cycle. New generic `RxLatency_g` (0 to 15): the receive latency of the front end, which keeps the
+  disconnect time at 727 ns to 1 us.
+- Generic front end `owr_front_end`: serialiser and deserialiser in fabric flip-flops at phase-aligned multiples of
+  `LinkClk`, with `owr_front_end_pkg.frontEndRxLatency` for `RxLatency_g`.
+- Register FRONT_END (0x4C): the transmit and receive samples per cycle.
+- Verification: the sample line model `owr_tb_line_model` and skew and jitter of the far-end model; tests of the
+  sample groups (TC-EN-18 to TC-EN-26), of the Data Link layer at two bits per cycle (TC-DL-45), of the generic front
+  end (TC-FE-01 to TC-FE-05), of FRONT_END (TC-MG-10) and of two cores with sample groups (TC-CORE-19, TC-CORE-20).
+
+### Changed
+
+- LINK_SPEED.RUN_DIV and LINK_SPEED.INIT_DIV count transmit sample periods (`LinkClk` cycles with one transmit sample,
+  as before). RUN_DIV values below `ceil(TxSamples_g / 2)` are treated as `ceil(TxSamples_g / 2)`.
+- More bit transitions in one receive group than the receiver decodes in a cycle (only with more than three receive
+  samples) are a receive error, reported as a parity error.
+
 ### Fixed
+
+- A reset of the core at a bit boundary with data and strobe at '1' could change both signals in the same clock edge.
+  The transmitter now holds data during such a reset and resets strobe first (ECSS 5.4.4c).
 
 - Verification: the read-after-write test of the management interface (TC-MG-09) issues each write only when the
   read of the previous value is complete. The AXI4-Lite read and write channels are independent, so a write queued
