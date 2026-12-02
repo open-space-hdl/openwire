@@ -18,6 +18,14 @@ feature and a patch version for a fix.
 - Generic front end `owr_front_end`: serialiser and deserialiser in fabric flip-flops at phase-aligned multiples of
   `LinkClk`, with `owr_front_end_pkg.frontEndRxLatency` for `RxLatency_g`.
 - Register FRONT_END (0x4C): the transmit and receive samples per cycle.
+- Front-end adapter `owr_front_end_versal` for AMD Versal: two samples per cycle in each direction through ODDRE1 and
+  IDDRE1 of the I/O logic with LVDS buffers; benches in the AMD Vivado simulator (`tools/run_xsim.py`, TC-FV-01,
+  TC-FV-02); `tools/synth_vivado.py --versal` for the integration example `owr_front_end_versal_top`.
+- Front-end adapter `owr_front_end_polarfire` for Microchip PolarFire and PolarFire SoC: eight transmit samples per
+  cycle through the IOD transmit gearing (TX_DDRX_B, ratio 4) with the clock-trained transmit CCC that provides
+  `LinkClk`, two receive samples through the DDR input registers; the Libero SoC components from `tcl/owr_iod.tcl`;
+  benches in QuestaSim with the PolarFire library (`tools/run_polarfire.py`, TC-FP-01 to TC-FP-04);
+  `tools/synth_polarfire.py` for the integration example `owr_front_end_polarfire_top`.
 - Verification: the sample line model `owr_tb_line_model` and skew and jitter of the far-end model; tests of the
   sample groups (TC-EN-18 to TC-EN-26), of the Data Link layer at two bits per cycle (TC-DL-45), of the generic front
   end (TC-FE-01 to TC-FE-05), of FRONT_END (TC-MG-10) and of two cores with sample groups (TC-CORE-19, TC-CORE-20).
@@ -28,12 +36,14 @@ feature and a patch version for a fix.
   as before). RUN_DIV values below `ceil(TxSamples_g / 2)` are treated as `ceil(TxSamples_g / 2)`.
 - More bit transitions in one receive group than the receiver decodes in a cycle (only with more than three receive
   samples) are a receive error, reported as a parity error.
+- The transmitter computes its bit boundaries and the acknowledge of the presented character from its own registers
+  and the bit count of the current character, without a path through the encoder: the timing paths from the Data Link
+  layer to the bit timer and to the transmit FIFO are shorter. The behaviour is unchanged.
 
 ### Fixed
 
 - A reset of the core at a bit boundary with data and strobe at '1' could change both signals in the same clock edge.
   The transmitter now holds data during such a reset and resets strobe first (ECSS 5.4.4c).
-
 - Verification: the read-after-write test of the management interface (TC-MG-09) issues each write only when the
   read of the previous value is complete. The AXI4-Lite read and write channels are independent, so a write queued
   behind a pending read could otherwise reach the register first.

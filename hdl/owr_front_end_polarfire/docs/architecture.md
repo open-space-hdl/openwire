@@ -2,55 +2,56 @@
 
 ## 1. Structure
 
-```text
-                  owr_front_end_polarfire
-               +--------------------------------------------------------------+
-Smp_DOut/SOut -+-> order map -> TX_DATA (8 per pin) -> IOD TX_DDRX_B, ratio 4 -+--> Spw_DOutP/N, Spw_SOutP/N (LVDS)
-               |                                       ^ HS_IO_CLK            |
-               |                                 CCC --+-- TX fabric clock ---+--> LinkClk
-Smp_DIn/SIn  <-+-- order map <- DDR input registers (PF_IO, LinkClk) <--------+<-- Spw_DInP/N, Spw_SInP/N (LVDS)
-Stat_Ready   <-+-- start sequence (lock, HS_IO_CLK_PAUSE, ARST_N)             |<-- RefClk
-Rst          --+-> olo_base_reset_gen (SyncTmr_g)                             |
-               +--------------------------------------------------------------+
-```
+![Block diagram of owr_front_end_polarfire: transmit register, transmit gearing OWR_PF_TX, transmit clock
+conditioning circuit OWR_PF_TX_CCC with clock training, start logic, reset synchroniser and the DDR input
+registers OWR_PF_RX](img/owr_front_end_polarfire_arch.drawio.svg)
 
 ## 2. IOD components
 
-`tcl/owr_iod.tcl` creates the Libero components: the IOD generic transmit interface (`TX_DDRX_B`, no forwarded clock,
-ratio 4, two differential outputs) with its CCC, and two differential inputs with DDR registers (`PF_IO`). The script is
-the only source of the components; the generated files are not part of the repository.
+`tcl/owr_iod.tcl` creates three Libero SoC components from the official Microchip cores (downloaded by
+`download_core` when they are not in the vault):
 
-## 3. Start sequence
-
-A state machine in `LinkClk` with a recovery state (`when others`) and the reset from `olo_base_reset_gen`:
-
-| State | Action | Exit |
+| Component | Core | Configuration |
 | --- | --- | --- |
-| Reset | `ARST_N` active, outputs '0' | Reset released |
-| WaitLock | Wait for the CCC lock | Locked |
-| Pause | Toggle `HS_IO_CLK_PAUSE`, then wait 16 cycles (the IOD accepts transmit data 5 to 10 cycles after the pause) | Count reached |
-| Run | `Stat_Ready` = '1', transmit groups written in every cycle | Loss of lock or reset: Reset |
+| `OWR_PF_TX_CCC` | `PF_IOD_TX_CCC` 1.0.131 | Data rate 800 Mb/s, ratio 4, no forwarded clock; PLL from the 50 MHz reference: output 0 the high-speed I/O clock (400 MHz), output 1 `LinkClk` (100 MHz, global); CoreBclkSclkAlign trains the phase of the high-speed I/O clock against `LinkClk` after the lock and pulses `HS_IO_CLK_PAUSE` |
+| `OWR_PF_TX` | `PF_IOD_GENERIC_TX` 2.0.117 | `TX_DDRX_B`, ratio 4, two differential outputs, one data bus of eight bits per output (`L0_TXD_DATA` data, `L1_TXD_DATA` strobe), a lane controller and the clock-training IOD that returns `CLK_ALIGN_IOD_RX` to the CCC |
+| `OWR_PF_RX` | `PF_IO` 2.0.106 | Differential input, DDR registered (`QR` rising edge, `QF` falling edge) on `LinkClk` |
 
-The receive DDR registers run on `LinkClk` and need no start; their samples are passed from the first cycle, the core
-is held in reset until `Stat_Ready`.
+The script is the only source of the components; the generated files are not part of the repository. Its variables
+`owr_pf_data_rate` (default 800) and `owr_pf_ref_freq` (default 50) set the transmit sample rate and the reference
+clock; the high-speed I/O clock must be an integer multiple of the reference.
 
-## 4. Sample order
+## 3. Start
 
-Transmit: the eight fabric bits of a pin are mapped so that sample 0 leaves first. Receive: the rising-edge sample of
-a `LinkClk` cycle is sample 0, the falling-edge sample is sample 1. Both maps are verified at the pins (TC-FP-01).
+`Rst` powers the PLL down (`POWERDOWN_N`, from `olo_base_reset_gen` in `RefClk`) and holds the transmit gearing in
+reset through `ARST_N` (the lock). After the lock the clock training runs (about 8.4 us in simulation) and ends with
+`CLK_TRAIN_DONE`. A second `olo_base_reset_gen` in `LinkClk` holds the start logic in reset while `Rst` is set, the
+PLL is not locked or the training is not done; after its release a counter waits `SettleCycles_g` cycles and sets
+`Stat_Ready`. A loss of lock or a reset clears `Stat_Ready` at once (asynchronous reset input of the reset generator).
+The transmit register sends zeros until `Stat_Ready`, so data and strobe stay '0' from the reset to the first group
+of the core (FE-PF-04).
+
+## 4. Sample order and latency
+
+Transmit: sample k of a group is fabric bit k of its pin; bit 0 leaves first. Receive: the rising-edge sample (`QR`)
+of a `LinkClk` cycle is sample 0, the falling-edge sample (`QF`) sample 1. Measured in TC-FP-01: a group leaves the
+pins 23.6 ns after the `LinkClk` edge that presents it to the adapter; a line sample reaches the group four receive
+samples after its sampling edge, so `RxLatency_g` = 1. Both latencies are the same after every start (TC-FP-02,
+TC-FP-03).
 
 ## 5. Clocks and reset
 
 | Clock | Source | Use |
 | --- | --- | --- |
 | `RefClk` | Clock input of the device | CCC reference |
-| High-speed I/O clock | CCC, four times `LinkClk` | Transmit serialisers |
-| `LinkClk` | CCC, global clock | Transmit gearing, receive DDR registers, `owr_core` |
+| High-speed I/O clock | CCC, four times `LinkClk`, phase trained against `LinkClk` | Transmit serialisers |
+| `LinkClk` | CCC, global clock | Transmit gearing, receive DDR registers, start logic, `owr_core` |
 
 ## 6. Ports
 
 | Signal | Width | Direction | Description |
 | --- | --- | --- | --- |
+| `SettleCycles_g` | generic | | Cycles from the end of the clock training to `Stat_Ready` (1 to 1024, default 16) |
 | `Rst` | 1 | In | Asynchronous reset |
 | `RefClk` | 1 | In | CCC reference clock |
 | `LinkClk` | 1 | Out | Port clock for `owr_core` |
@@ -64,5 +65,5 @@ a `LinkClk` cycle is sample 0, the falling-edge sample is sample 1. Both maps ar
 
 The IOD and the CCC are vendor blocks without triplication. An upset in the gearing or the DDR registers changes
 samples (a short glitch on the line, handled by the error detection and recovery of the link); a loss of lock resets
-the core. The configuration memory of PolarFire devices is not volatile. The start sequence and the order maps rely on
-the TMR of the synthesis tool; the start sequence has a recovery state.
+the core. The configuration memory of PolarFire devices is not volatile. The reset generators use triplicated
+synchronisers; the start counter and the transmit register rely on the TMR of the synthesis tool.

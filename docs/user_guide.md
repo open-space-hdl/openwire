@@ -69,7 +69,7 @@ With a front end the rates are no longer bound to one bit per `LinkClk` cycle:
 | --- | --- | --- | --- | --- |
 | 50 MHz | DDR registers | 2, 2 | 100 Mb/s | about 83 Mb/s |
 | 125 MHz | `owr_front_end_versal` (DDR registers) | 2, 2 | 250 Mb/s | about 208 Mb/s |
-| 150 MHz | `owr_front_end_polarfire` | 8, 2 | 300 Mb/s | about 250 Mb/s |
+| 100 MHz | `owr_front_end_polarfire` | 8, 2 | 200 Mb/s | about 166 Mb/s |
 | 150 MHz | `owr_front_end` or serialisers of 8 samples | 8, 8 | 300 Mb/s | 450 Mb/s |
 
 The skew and jitter of the far end and the cable reduce the receive rates (ECSS 5.3.7.2l, section 7.1).
@@ -306,4 +306,7 @@ python tools/compliance.py --check  # ECSS traceability
 python tools/regmap.py --check      # generated register map files
 python tools/synth_vivado.py --part <part>  # resources and timing with AMD Vivado
 python tools/run_xsim.py            # owr_front_end_versal in the AMD Vivado simulator
+python tools/synth_vivado.py --versal       # owr_core on owr_front_end_versal (--rtl: elaboration only)
+python tools/run_polarfire.py -p 1          # owr_front_end_polarfire in QuestaSim with the PolarFire library
+python tools/synth_polarfire.py             # owr_core on owr_front_end_polarfire with Libero SoC
 ```
