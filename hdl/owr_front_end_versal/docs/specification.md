@@ -39,7 +39,6 @@ Versal Adaptive SoC Design Guide (UG1273), Versal AI Core Series Data Sheet (DS9
 | Device | Versal devices with XPIO or HDIO banks; the primitives exist also in UltraScale and UltraScale+ devices | Constraints of the integrating design |
 | I/O standard | LVDS15 in XPIO banks (or the LVDS standard of the bank) | Constraints of the integrating design |
 | `LinkClk` | Up to 125 MHz | Clock generation of the integrating design |
-
 | `SimDevice_g` | `SIM_DEVICE` of ODDRE1, default `VERSAL_AI_CORE` (the simulation model; `ULTRASCALE_PLUS` and the other values of the unisim library for other families) | Generic of the adapter |
 
 Integration: `owr_core` with `TxSamples_g` = `RxSamples_g` = 2, `LinkClkFreq_g` = the frequency of `LinkClk`,
