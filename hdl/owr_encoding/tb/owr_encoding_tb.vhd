@@ -942,45 +942,56 @@ begin
             elsif run("test_rx_overrun") then
                 -- TC-EN-22
                 FarEnd_v.setLogNulls(Port_c, true);
-                FarEnd_v.setBitPeriod(Far_c, 20 ns);
-                restartRx;
-                Err0_v  := ParityErrCnt;
-                Esc0_v  := EscErrCnt;
-                Disc0_v := DisconnectCnt;
-                Cnt_v   := FarEnd_v.rxCount(Port_c);
-                pushSeq(Far_c, 30, 70);
 
-                while FarEnd_v.txCount(Far_c) > 0 loop
+                -- 16 sequences, each with a slightly different fast bit period, so that the groups with four bit
+                -- transitions fall on different bits of the characters
+                for s in 0 to 15 loop
+                    FarEnd_v.setBitPeriod(Far_c, 20 ns);
+                    FarEnd_v.txClear(Far_c);
+                    restartRx;
+                    Err0_v  := ParityErrCnt;
+                    Esc0_v  := EscErrCnt;
+                    Disc0_v := DisconnectCnt;
+                    Cnt_v   := FarEnd_v.rxCount(Port_c);
+                    pushSeq(Far_c, 30, 70 + s);
+
+                    while FarEnd_v.txCount(Far_c) > 0 loop
+                        wait until rising_edge(Clk);
+                    end loop;
+
+                    -- From the next character on: four bit transitions within one group of samples
+                    FarEnd_v.setBitPeriod(Far_c, (ClkPeriod_c * (260 + 3 * s)) / 1000);
+
+                    for i in 30 to 229 loop
+                        FarEnd_v.txPush(Far_c, seqChar(i, 70 + s));
+                    end loop;
+
+                    tbWaitTxEmpty(Far_c);
+                    wait for 2 us;
                     wait until rising_edge(Clk);
+                    check_value(ParityErrCnt, Err0_v + 1, error, "one receive error reported as parity error, " &
+                                "sequence " & to_string(s));
+                    check_value(EscErrCnt, Esc0_v, error, "no ESC error, sequence " & to_string(s));
+                    check_value(DisconnectCnt, Disc0_v, error, "no disconnect, sequence " & to_string(s));
+                    -- No corrupted character passed: the received characters are a prefix of the sequence
+                    Start_v := firstNonNull(Port_c, Cnt_v);
+                    Errs_v  := 0;
+
+                    for i in Start_v to FarEnd_v.rxCount(Port_c) - 1 loop
+                        Char_v := FarEnd_v.rxGet(Port_c, i);
+                        Exp_v  := seqChar(i - Start_v, 70 + s);
+                        if Char_v.Kind /= Exp_v.Kind or
+                           ((Exp_v.Kind = TbData or Exp_v.Kind = TbBc) and Char_v.Data /= Exp_v.Data) then
+                            Errs_v := Errs_v + 1;
+                        end if;
+                    end loop;
+
+                    check_value(Errs_v, 0, error, "received characters are a prefix of the sent sequence, " &
+                                "sequence " & to_string(s));
+                    check_value(FarEnd_v.rxCount(Port_c) - Start_v >= 25, error, "characters before the overrun, " &
+                                "sequence " & to_string(s));
                 end loop;
 
-                -- From the next character on: four bit transitions within one group of samples
-                FarEnd_v.setBitPeriod(Far_c, (ClkPeriod_c * 26) / 100);
-
-                for i in 30 to 229 loop
-                    FarEnd_v.txPush(Far_c, seqChar(i, 70));
-                end loop;
-
-                tbWaitTxEmpty(Far_c);
-                wait for 2 us;
-                check_value(ParityErrCnt, Err0_v + 1, error, "one receive error reported as parity error");
-                check_value(EscErrCnt, Esc0_v, error, "no ESC error");
-                check_value(DisconnectCnt, Disc0_v, error, "no disconnect");
-                -- No corrupted character passed: the received characters are a prefix of the sequence
-                Start_v := firstNonNull(Port_c, Cnt_v);
-                Errs_v  := 0;
-
-                for i in Start_v to FarEnd_v.rxCount(Port_c) - 1 loop
-                    Char_v := FarEnd_v.rxGet(Port_c, i);
-                    Exp_v  := seqChar(i - Start_v, 70);
-                    if Char_v.Kind /= Exp_v.Kind or
-                       ((Exp_v.Kind = TbData or Exp_v.Kind = TbBc) and Char_v.Data /= Exp_v.Data) then
-                        Errs_v := Errs_v + 1;
-                    end if;
-                end loop;
-
-                check_value(Errs_v, 0, error, "received characters are a prefix of the sent sequence");
-                check_value(FarEnd_v.rxCount(Port_c) - Start_v >= 25, error, "characters before the overrun");
                 -- Reception after the restart at a decodable rate
                 FarEnd_v.setBitPeriod(Far_c, 20 ns);
                 FarEnd_v.txClear(Far_c);
@@ -1047,14 +1058,19 @@ begin
                 RxEnable     <= '1';
                 await_value(Rx_GotNull, '1', 0 ns, 10 us, error, "gotNull from the own transmitter");
                 TxRun        <= '1';
-                Cfg_RunDiv   <= std_logic_vector(to_unsigned(loopbackDiv, 8));
-                wait for 2 us;
-                Start_v      := FarEnd_v.rxCount(Port_c);
-                pushSeq(Port_c, 500, 110);
-                waitPortTxEmpty;
-                wait for 2 us;
-                checkSeq(Port_c, firstNonNull(Port_c, Start_v), 500, 110, true, "looped back sequence at divider " &
-                         to_string(loopbackDiv));
+
+                -- The smallest divider, and the next one, whose bit boundaries move over every sample position
+                for d in 0 to 1 loop
+                    Cfg_RunDiv <= std_logic_vector(to_unsigned(loopbackDiv + d, 8));
+                    wait for 2 us;
+                    Start_v    := FarEnd_v.rxCount(Port_c);
+                    pushSeq(Port_c, 500, 110 + d);
+                    waitPortTxEmpty;
+                    wait for 2 us;
+                    checkSeq(Port_c, firstNonNull(Port_c, Start_v), 500, 110 + d, true,
+                             "looped back sequence at divider " & to_string(loopbackDiv + d));
+                end loop;
+
                 check_value(ParityErrCnt + EscErrCnt + DisconnectCnt, 0, error, "no receive errors");
 
             elsif run("test_tx_reset_groups") then
