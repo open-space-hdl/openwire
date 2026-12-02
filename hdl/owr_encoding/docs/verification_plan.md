@@ -62,6 +62,7 @@ samples).
 | `test_rx_simultaneous_groups` (TC-EN-23) | Simultaneous transitions at every sample position of a group and between two groups: a later parity or ESC error, no lock-up | EN-RX-01, EN-RX-07 |
 | `test_disconnect_groups` (TC-EN-24) | `RxLatency_g` 0, 1 and 15: the last edge at different sample positions of a group; disconnect between 727 ns and 1 us after the last edge on the line | EN-RX-06 |
 | `test_loopback_groups` (TC-EN-25) | Port loopback with N = M and with N = 8, M = 2: gotNull and 500 characters at the fastest run divider | EN-LB-01 |
+| `test_tx_reset_input` (TC-EN-27) | Configurations `n1m1` and `n8m8`: reset input asserted with data and strobe at '1' in the cycle of the next bit boundary and one cycle before and after it, 24 times: strobe reset first, data one cycle later, never both in one clock edge | EN-TX-07 |
 | `test_tx_reset_groups` (TC-EN-26) | N = 8: controlled reset at bit boundaries in every position of a group, strobe then data one initial bit period later at sample resolution, no simultaneous transition, first Null after the restart | EN-TX-06, EN-TX-07, EN-TX-10 |
 
 ## 4. Requirement coverage
@@ -75,7 +76,7 @@ samples).
 | EN-IF-05 | TC-EN-02, TC-EN-18 |
 | EN-TX-01 to EN-TX-05 | TC-EN-02 |
 | EN-TX-06 | TC-EN-01, TC-EN-04, TC-EN-26 |
-| EN-TX-07 | TC-EN-04, TC-EN-26 |
+| EN-TX-07 | TC-EN-04, TC-EN-26, TC-EN-27 |
 | EN-TX-08 | TC-EN-01, TC-EN-03, TC-EN-18, TC-EN-19 |
 | EN-TX-09 | TC-EN-03, TC-EN-18 |
 | EN-TX-10 | TC-EN-18, TC-EN-26 |

@@ -1120,6 +1120,54 @@ begin
                 end loop;
 
                 check_value(Both_v, error, "a stop with data and strobe at '1' occurred");
+
+            elsif run("test_tx_reset_input") then
+                -- TC-EN-27
+                -- Reset input with data and strobe at '1' in the cycle of the next bit boundary, one cycle before and one
+                -- cycle after it: strobe is reset first, data one cycle later, never both in one edge
+                Errs_v := 0;
+
+                for k in 0 to 23 loop
+                    FarEnd_v.rxClear(Far_c);
+                    pushSeq(Port_c, 200, k + 130);
+                    TxEnable <= '1';
+                    wait for 3 us + k * 230 ns;
+
+                    loop
+                        wait until rising_edge(Clk);
+                        exit when Spw_DOut = '1' and Spw_SOut = '1';
+                    end loop;
+
+                    -- The transition to '1' and '1' lies in the previous cycle; the next bit boundary is one initial bit
+                    -- period (10 cycles) after it
+                    for c in 1 to 8 + (k mod 3) - 1 loop
+                        wait until rising_edge(Clk);
+                    end loop;
+
+                    Start_v := FarEnd_v.edgeCount(Far_c);
+                    Rst     <= '1';
+                    wait for 100 ns;
+                    Cnt_v   := FarEnd_v.edgeCount(Far_c) - Start_v;
+                    check_value(Cnt_v >= 1, error, "reset edges " & to_string(k));
+                    if Cnt_v >= 2 then
+                        Edge_v := FarEnd_v.edgeGet(Far_c, Start_v);
+                        Prev_v := FarEnd_v.edgeGet(Far_c, Start_v + 1);
+                        if Edge_v.D = '1' and Edge_v.S = '0' then
+                            Errs_v := Errs_v + 1;
+                            check_value(Prev_v.D = '0' and Prev_v.S = '0', error, "data reset after strobe " &
+                                        to_string(k));
+                        end if;
+                    end if;
+                    checkNoSimultaneous(Start_v, "reset " & to_string(k));
+                    Edge_v   := FarEnd_v.edgeGet(Far_c, FarEnd_v.edgeCount(Far_c) - 1);
+                    check_value(Edge_v.D = '0' and Edge_v.S = '0', error, "data and strobe reset " & to_string(k));
+                    Rst      <= '0';
+                    TxEnable <= '0';
+                    FarEnd_v.txClear(Port_c);
+                    wait for 1 us;
+                end loop;
+
+                check_value(Errs_v > 0, error, "a reset with data and strobe at '1' occurred");
             end if;
 
         end loop;

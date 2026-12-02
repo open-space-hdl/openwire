@@ -66,6 +66,9 @@ def configure(lib):
     # More than three transitions in one group: only with more than three receive samples
     for n, m in ((8, 8), (10, 10), (4, 4)):
         add("test_rx_overrun", name(n, m), generics(n, m))
+    # Reset input at a bit boundary with data and strobe at '1'
+    add("test_tx_reset_input", "n1m1", generics(1, 1))
+    add("test_tx_reset_input", name(8, 8), generics(8, 8))
     # Disconnect time with the largest receive latency of the front end (RxLatency_g = 15)
     add("test_disconnect_groups", name(8, 8, 14), generics(8, 8, 14))
     add("test_disconnect_groups", name(1, 1, 14), generics(1, 1, 14))
