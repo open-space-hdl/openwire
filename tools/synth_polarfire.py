@@ -30,10 +30,11 @@ create_clock -name {UserClk} -period 10 [get_ports {UserClk}]
 create_clock -name {MgmtClk} -period 10 [get_ports {MgmtClk}]
 """
 
-# LinkClk (from the PLL of the adapter, with RefClk), UserClk and MgmtClk are independent
+# The clocks of the PLL (LinkClk, high-speed I/O clock), RefClk, UserClk and MgmtClk are independent: the only path
+# from RefClk is the reset of the PLL and of its clock training, released before the PLL runs
 GROUPS = """\
-set_clock_groups -asynchronous -group [get_clocks {RefClk i_front_end/*}] -group [get_clocks {UserClk}] \\
-    -group [get_clocks {MgmtClk}]
+set_clock_groups -asynchronous -group [get_clocks {i_front_end/*}] -group [get_clocks {RefClk}] \\
+    -group [get_clocks {UserClk}] -group [get_clocks {MgmtClk}]
 """
 
 # Pins of MPF100T-FCG484, GPIO bank 4 at 2.5 V: the transmit pairs in the lane of GPIO108 to GPIO113 (the transmit
