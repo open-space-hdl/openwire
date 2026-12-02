@@ -25,20 +25,20 @@ example 1200 Mb/s (`LinkClk` 150 MHz), are settings of the script whose timing i
 ## 3. Start
 
 `Rst` powers the PLL down (`POWERDOWN_N`, from `olo_base_reset_gen` in `RefClk`) and holds the transmit gearing in
-reset through `ARST_N` (the lock). After the lock the clock training runs (about 8.4 us in simulation) and ends with
-`CLK_TRAIN_DONE`. A second `olo_base_reset_gen` in `LinkClk` holds the start logic in reset while `Rst` is set, the
-PLL is not locked or the training is not done; after its release a counter waits `SettleCycles_g` cycles and sets
-`Stat_Ready`. A loss of lock or a reset clears `Stat_Ready` at once (asynchronous reset input of the reset generator).
-The transmit register sends zeros until `Stat_Ready`, so data and strobe stay '0' from the reset to the first group
-of the core (FE-PF-04).
+reset through `ARST_N` (the lock). After the lock the clock training runs and ends with `CLK_TRAIN_DONE`. A second
+`olo_base_reset_gen` in `LinkClk` holds the start logic in reset while `Rst` is set, the PLL is not locked or the
+training is not done; after its release a counter waits `SettleCycles_g` cycles and sets `Stat_Ready`, in
+simulation 13.1 us after the end of the reset. A loss of lock or a reset clears `Stat_Ready` at once (asynchronous
+reset input of the reset generator). The transmit register sends zeros until `Stat_Ready`, so data and strobe stay '0'
+from the reset to the first group of the core (FE-PF-04).
 
 ## 4. Sample order and latency
 
 Transmit: sample k of a group is fabric bit k of its pin; bit 0 leaves first. Receive: the rising-edge sample (`QR`)
-of a `LinkClk` cycle is sample 0, the falling-edge sample (`QF`) sample 1. Measured in TC-FP-01: a group leaves the
-pins 23.6 ns after the `LinkClk` edge that presents it to the adapter; a line sample reaches the group four receive
-samples after its sampling edge, so `RxLatency_g` = 1. Both latencies are the same after every start (TC-FP-02,
-TC-FP-03).
+of a `LinkClk` cycle is sample 0, the falling-edge sample (`QF`) sample 1. Measured in TC-FP-01 at `LinkClk` 100 MHz:
+a group leaves the pins 35.27 ns after the `LinkClk` edge that presents it to the adapter; a line sample reaches the
+group four receive samples after its sampling edge, so `RxLatency_g` = 1. Both latencies are the same after every
+start (TC-FP-02, TC-FP-03).
 
 ## 5. Clocks and reset
 

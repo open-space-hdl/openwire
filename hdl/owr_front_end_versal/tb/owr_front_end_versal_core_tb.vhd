@@ -91,9 +91,9 @@ architecture sim of owr_front_end_versal_core_tb is
     signal RxPkt   : PktArr_t;
     signal SendGo  : std_logic_vector(1 downto 0) := "00";
     signal SendNum : natural                      := 0;
-    signal Sent    : Count_t       := (0, 0);
-    signal RxGood  : Count_t       := (0, 0);
-    signal RxBad   : Count_t       := (0, 0);
+    signal Sent    : Count_t                      := (0, 0);
+    signal RxGood  : Count_t                      := (0, 0);
+    signal RxBad   : Count_t                      := (0, 0);
 
     signal AxiA    : Axi_r := AxiIdle_c;
     signal AxiARsp : AxiRsp_r;
