@@ -108,7 +108,10 @@ begin
             wait for 100 ns;
             wait until rising_edge(Clk);
             Rst <= '0';
-            await_value(Stat_Ready, '1', 0 ns, 2 us, error, "ready after reset");
+            -- The groups are zero until the first stream starts: the line stays '0' from the reset to the ready flag
+            wait until LineD /= '0' or LineS /= '0' or Stat_Ready = '1' for 2 us;
+            check_value(Stat_Ready, '1', error, "ready after reset");
+            check_value(LineD = '0' and LineS = '0', error, "data and strobe '0' from the reset to the ready flag");
 
             if run("test_tx_order") then
                 -- TC-FE-01
