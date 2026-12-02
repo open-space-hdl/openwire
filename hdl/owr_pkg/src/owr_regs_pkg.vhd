@@ -49,6 +49,7 @@ package owr_regs_pkg is
     constant RegTimeCode_c    : natural := 16#40#;
     constant RegTcSend_c      : natural := 16#44#;
     constant RegTcCounts_c    : natural := 16#48#;
+    constant RegFrontEnd_c    : natural := 16#4C#;
     constant RegIntCtrl_c     : natural := 16#50#;
     constant RegIntTick_c     : natural := 16#54#;
     constant RegIntHoldoff_c  : natural := 16#58#;
@@ -165,6 +166,11 @@ package owr_regs_pkg is
     constant TcCountsValidHi_c   : natural := 15;
     constant TcCountsInvalidLo_c : natural := 16;
     constant TcCountsInvalidHi_c : natural := 31;
+
+    constant FrontEndTxSamplesLo_c : natural := 0;
+    constant FrontEndTxSamplesHi_c : natural := 7;
+    constant FrontEndRxSamplesLo_c : natural := 8;
+    constant FrontEndRxSamplesHi_c : natural := 15;
 
     constant IntCtrlAckMode_c : natural := 0;
 
