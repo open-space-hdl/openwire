@@ -5,15 +5,9 @@
 The transmit path crosses the group from `LinkClk` into the transmit sample clock and serialises it; the receive path
 synchronises the inputs in the receive sample clock, deserialises them and crosses the group into `LinkClk`.
 
-```text
-            LinkClk                 |  TxSmpClk (N x LinkClk)
-Smp_DOut, --> olo_base_cc_n2xn ---->|--> olo_base_wconv_xn2n --> output register --> Spw_DOut, Spw_SOut
-Smp_SOut      (2N bits)             |    (2N to 2 bits)
-                                    |
-            LinkClk                 |  RxSmpClk (M x LinkClk)
-Smp_DIn,  <-- register <-- olo_base_cc_xn2n <--|-- olo_base_wconv_n2xn <-- olo_intf_sync <-- Spw_DIn, Spw_SIn
-Smp_SIn                (2M bits)               |   (2 to 2M bits)          (TMR)
-```
+![Block diagram of owr_front_end: transmit crossing (olo_base_cc_n2xn), serialiser (olo_base_wconv_xn2n) and
+output register; synchroniser (olo_intf_sync), deserialiser (olo_base_wconv_n2xn), receive crossing
+(olo_base_cc_xn2n) and group register; ready flags](img/owr_front_end_arch.drawio.svg)
 
 ## 2. Transmit path
 

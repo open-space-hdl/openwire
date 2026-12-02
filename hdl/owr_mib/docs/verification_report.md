@@ -2,15 +2,16 @@
 
 ## 1. Test results
 
-Run on 2026-10-12 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20: `python run.py "*owr_mib*"`.
+Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete regression `python run.py -p 3`, 283 of 283 tests passed.
 
 | Testbench | Tests | Passed |
 | --- | --- | --- |
-| `owr_mib_tb` | 11 (8 tests, TC-MG-09 in three configurations) | 11 |
+| `owr_mib_tb` | 13 (8 tests, TC-MG-09 in three configurations, TC-MG-10 in `samples_1_1` and `samples_8_2`) | 13 |
 
 QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression without code coverage
 (`python run.py --questa -p 1`) on 2026-11-18 with Open Logic 4.8.0-ft.2 (release 0.1.1): all 11 tests of `owr_mib_tb`
 pass. On 2026-10-16 with Open Logic 4.7.0-ft.6 and the same RTL they passed without code coverage and with it.
+TC-MG-10 has run in GHDL.
 
 ## 2. Summary
 

@@ -2,11 +2,11 @@
 
 ## 1. Test results
 
-Run on 2026-10-14 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20: `python run.py "*owr_data_link*"`.
+Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete regression `python run.py -p 3`, 283 of 283 tests passed.
 
 | Testbench | Tests | Passed |
 | --- | --- | --- |
-| `owr_data_link_tb` | 21 (20 in the default configuration, TC-DL-44 in `fifos_min`) | 21 |
+| `owr_data_link_tb` | 22 (20 in the default configuration, TC-DL-44 in `fifos_min`, TC-DL-45 in `groups_8_8`) | 22 |
 
 QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression without code coverage
 (`python run.py --questa -p 1`) on 2026-11-18 with Open Logic 4.8.0-ft.2 (release 0.1.1): all 21 tests of
@@ -15,8 +15,11 @@ with it. TC-DL-43 measures the same cycle counts as in GHDL.
 
 ## 2. Summary
 
-All 21 test cases pass; every requirement of the specification is covered (see the verification plan). VSG reports
-no errors and no warnings.
+All 22 test cases pass; every requirement of the specification is covered (see the verification plan). VSG reports
+no errors and no warnings. TC-DL-45 has run in GHDL; the other tests also in QuestaSim (above).
+
+TC-DL-45 first stopped with the delta-cycle limit of GHDL: it queued 800 commands to the UVVM packet VVCs in one
+simulation time step. The test now waits one `UserClk` cycle after every 32 commands; the design is unchanged.
 
 Measured values:
 
