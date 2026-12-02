@@ -27,23 +27,28 @@ Measured values (simulation):
 | Latencies after a reset in traffic and after ten restarts | Unchanged |
 | Core test (TC-FP-04) | Initial bit period of A 90 to 110 ns; 20 packets in each direction with A at 200 Mb/s and B at 133 Mb/s, 10 with A at 100 Mb/s, no error, one link start; disconnect at A after a line cut, link start again, 5 packets in each direction |
 
-Synthesis, place and route and timing with Libero SoC 2025.2 (`python tools/synth_polarfire.py`): integration example
-`owr_front_end_polarfire_top` (`owr_core` with eight transmit and two receive samples on the adapter) for
-MPF100T-FCG484, speed grade STD, industrial range, transmit and receive pairs and the reference clock in GPIO bank 4
-(LVDS25), the other ports placed by Libero SoC; `LinkClk` 100 MHz, high-speed I/O clock 400 MHz, `UserClk` and
-`MgmtClk` 100 MHz; without the TMR of the synthesis tool:
+Synthesis, place and route and timing with Libero SoC 2025.2 (`python tools/synth_polarfire.py`) on 2026-12-02:
+integration example `owr_front_end_polarfire_top` (`owr_core` with eight transmit and two receive samples on the
+adapter) for MPF100T-FCG484, speed grade STD, industrial range, transmit and receive pairs and the reference clock in
+GPIO bank 4 (LVDS25), the other ports placed by Libero SoC; `LinkClk` 100 MHz, high-speed I/O clock 400 MHz, `UserClk`
+and `MgmtClk` 100 MHz; the clock crossings between `LinkClk`, `UserClk` and `MgmtClk` constrained with
+`set_max_delay -ignore_clock_latency` 10 ns and `set_min_delay -ignore_clock_latency` 0 (user guide, section 8.2);
+without the TMR of the synthesis tool:
 
 | Item | Value |
 | --- | --- |
-| Timing | Met in all corners (slow_lv_ht, slow_lv_lt, fast_hv_lt): worst setup slack of `LinkClk` 1.614 ns (minimum period 8.251 ns), worst hold slack 0.041 ns |
+| Timing | Met in all corners (slow_lv_ht, slow_lv_lt, fast_hv_lt): worst setup slack of `LinkClk` 1.562 ns (minimum period 8.303 ns), worst hold slack 0.068 ns |
+| Clock crossings | Delay constraint of 10 ns met with a worst slack of 5.264 ns (`LinkClk` to `MgmtClk`); 5.826 ns `LinkClk` to `UserClk`, 8.480 ns `MgmtClk` to `LinkClk`, 8.598 ns `UserClk` to `LinkClk`; worst hold slack 0.075 ns |
 | Resources | 7356 4LUT, 4104 DFF, 17 uSRAM, 1 PLL, 4 chip globals, 2 differential input and 2 differential output pairs |
 
-The minimum period of `LinkClk` with eight transmit and two receive samples is 8.25 ns (about 121 MHz) on this STD
-device. The critical paths are in the Data Link layer: from the link state machine through Transmit Enable and the
-character acknowledge of the transmitter to the transmit scheduler (`owr_data_link_tx`) and to the read port of the
-transmit FIFO, and in the EDAC monitor of the MIB. A run at `LinkClk` 150 MHz (1200 Mb/s) missed timing by 2.2 ns on
-these paths, so the default of `tcl/owr_iod.tcl` is 800 Mb/s (`LinkClk` 100 MHz); other data rates are settings of the
-script whose timing is not verified.
+The minimum period of `LinkClk` with eight transmit and two receive samples is 8.30 ns (about 120 MHz) on this STD
+device. The critical paths start at the link state machine of the Data Link layer. In this run the longest end at the
+bit timer of the transmitter (`owr_encoding_tx`, 8.11 ns); in a run of the same sources without the constraints of
+the clock crossings they ended, through Transmit Enable and the character acknowledge of the transmitter, at the
+transmit scheduler (`owr_data_link_tx`) and the read port of the transmit FIFO (minimum period 8.25 ns): the
+placement decides which of these paths is the longest. A run at `LinkClk` 150 MHz (1200 Mb/s) missed timing by 2.2 ns
+on these paths, so the default of `tcl/owr_iod.tcl` is 800 Mb/s (`LinkClk` 100 MHz); other data rates are settings of
+the script whose timing is not verified.
 
 Findings:
 
@@ -51,3 +56,4 @@ Findings:
 | --- | --- |
 | At `LinkClk` 150 MHz the first critical path ran from the read and write pointers of the receive FIFO through the credit of the flow control, the character choice of the transmit scheduler and the encoder of the transmitter to its bit timer | The transmitter computes its bit boundaries and the character acknowledge from its registers and the bit count of the current character (`owr_encoding`, architecture section 3.1); behaviour unchanged, complete regression and mutation check repeated |
 | The removal check of the reset of the clock training (from the `RefClk` domain into the clock of the PLL) failed by 5 ns while `RefClk` and the PLL clocks were one clock group | `RefClk` is asynchronous to the clocks of the PLL: the reset is released before the PLL runs |
+| The first timing runs declared `LinkClk`, `UserClk` and `MgmtClk` as asynchronous clock groups, which leaves the Open Logic crossings between them without a timing requirement and contradicts the clock constraints of the user guide | Each pair has the delay constraint of the Open Logic clock crossing principles in the form of SmartTime (`set_max_delay -ignore_clock_latency` with the period of the faster clock, `set_min_delay -ignore_clock_latency` 0); all crossings meet it (table above) |
