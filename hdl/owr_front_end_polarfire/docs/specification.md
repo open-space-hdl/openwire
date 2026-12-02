@@ -10,8 +10,10 @@ generates the high-speed I/O clock and `LinkClk` and aligns them by clock traini
 
 Rates with `LinkClk` = 100 MHz (the default, at which `owr_core` meets timing on a PolarFire STD device): 800 MS/s
 transmit, transmit rates up to 200 Mb/s (run divider 4 or more); 200 MS/s receive, bit transitions at least 1.2
-receive sample periods (6 ns) apart. The transmit gearing itself allows up to 1250 MS/s (`LinkClk` 156 MHz) in a GPIO
-bank of a STD device.
+receive sample periods (6 ns) apart. The minimum period of `LinkClk` of `owr_core` with eight transmit and two receive
+samples is 8.25 ns (about 121 MHz) on a MPF100T of speed grade STD (verification report). The transmit gearing allows
+up to 1250 MS/s in a GPIO bank of a STD device; `tcl/owr_iod.tcl` takes other data rates, for example 1200 Mb/s
+(`LinkClk` 150 MHz), whose timing is not verified.
 
 ## 2. Behaviour of the IOD
 

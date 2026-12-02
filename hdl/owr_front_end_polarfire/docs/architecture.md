@@ -19,7 +19,8 @@ registers OWR_PF_RX](img/owr_front_end_polarfire_arch.drawio.svg)
 
 The script is the only source of the components; the generated files are not part of the repository. Its variables
 `owr_pf_data_rate` (default 800) and `owr_pf_ref_freq` (default 50) set the transmit sample rate and the reference
-clock; the high-speed I/O clock must be an integer multiple of the reference.
+clock; the high-speed I/O clock must be an integer multiple of the reference. Other data rates than the default, for
+example 1200 Mb/s (`LinkClk` 150 MHz), are settings of the script whose timing is not verified.
 
 ## 3. Start
 
