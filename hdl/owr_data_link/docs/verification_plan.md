@@ -14,6 +14,8 @@ port A, and port A against a second port B for traffic. Tests observe the ports,
 
 Simulator: GHDL and QuestaSim. The run divider of the ports is 1 (100 Mb/s) unless stated. TC-DL-44 runs in the VUnit
 configuration `fifos_min` of `hdl/owr_data_link/tb/vunit_config.py` (transmit FIFOs of 2, receive FIFOs of 16).
+TC-DL-45 runs in the configuration `groups_8_8`: the Encoding layers of both ports with eight transmit and eight
+receive samples per cycle, connected through the sample line model of `tb/`.
 
 ## 3. Test cases
 
@@ -37,6 +39,7 @@ configuration `fifos_min` of `hdl/owr_data_link/tb/vunit_config.py` (transmit FI
 | `test_link_backpressure` (TC-DL-41) | Random gaps on the transmit side and random back-pressure on the receive side, 50 packets | DL-IF-01, DL-FC-04 |
 | `test_link_restart` (TC-DL-42) | Line cut for 3 us in the middle of a packet: both ports restart, the packet arrives as a prefix with EEP, the following packets are complete | DL-TX-04, DL-RX-02, DL-RC-01 |
 | `test_user_rate` (TC-DL-43) | Bursts of 15 and 39 beats into the transmit port of A before the link starts and out of the receive port of B with the packets waiting in its receive FIFO: the burst of 39 beats takes at most 40 `UserClk` cycles on both ports (one beat per cycle) | DL-IF-01, DL-FI-01 |
+| `test_char_rate` (TC-DL-45) | Configuration `groups_8_8`, run divider 4 (two bits per cycle): streams of FCTs (receive FIFO read continuously) and of empty packets (EOP only) in both directions, so that a character is taken and a character is received every second cycle; no credit error, every N-Char delivered in order, the transmit credit never used beyond the received FCTs | DL-IF-03, DL-FC-02, DL-RX-01 |
 | `test_small_fifos` (TC-DL-44) | Configuration `fifos_min`: transmit FIFOs of 2 and receive FIFOs of 16 N-Chars, the minimum depths; each port sends one FCT (receive credit 8); 30 packets of 0 to 100 bytes in each direction with EOP and EEP, no credit error, no overflow, no restart | DL-FI-01, DL-FC-03, DL-FC-04 |
 | `test_ecc_tx` (TC-DL-50) | Single error injected into the transmit FIFO corrected and counted; double error: EEP sent, rest of the packet discarded, next packet complete | DL-TX-05 |
 | `test_ecc_rx` (TC-DL-51) | Single error injected into the receive FIFO corrected and counted; double error: EEP passed, rest of the packet discarded, next packet complete | DL-FI-03 |
@@ -47,7 +50,8 @@ configuration `fifos_min` of `hdl/owr_data_link/tb/vunit_config.py` (transmit FI
 | --- | --- |
 | DL-IF-01 | TC-DL-40, TC-DL-41, TC-DL-43 |
 | DL-IF-02 | TC-DL-21 |
-| DL-IF-03, DL-IF-04, DL-IF-06 | TC-DL-01 |
+| DL-IF-03 | TC-DL-01, TC-DL-45 |
+| DL-IF-04, DL-IF-06 | TC-DL-01 |
 | DL-IF-05 | TC-DL-01, TC-DL-02 |
 | DL-FI-01 | TC-DL-06, TC-DL-40, TC-DL-43, TC-DL-44 |
 | DL-FI-02 | TC-DL-06 |
@@ -55,7 +59,7 @@ configuration `fifos_min` of `hdl/owr_data_link/tb/vunit_config.py` (transmit FI
 | DL-LS-01 to DL-LS-07 | TC-DL-01, TC-DL-03, TC-DL-04, TC-DL-05 |
 | DL-LS-08 | TC-DL-06 |
 | DL-FC-01 | TC-DL-01, TC-DL-11 |
-| DL-FC-02 | TC-DL-11 |
+| DL-FC-02 | TC-DL-11, TC-DL-45 |
 | DL-FC-03, DL-FC-04 | TC-DL-01, TC-DL-10, TC-DL-44 |
 | DL-FC-05 | TC-DL-12 |
 | DL-TX-01 | TC-DL-01, TC-DL-11, TC-DL-20 |
@@ -63,7 +67,7 @@ configuration `fifos_min` of `hdl/owr_data_link/tb/vunit_config.py` (transmit FI
 | DL-TX-03 | TC-DL-20, TC-DL-21 |
 | DL-TX-04 | TC-DL-30, TC-DL-32, TC-DL-42 |
 | DL-TX-05 | TC-DL-50 |
-| DL-RX-01 | TC-DL-05, TC-DL-21, TC-DL-40 |
+| DL-RX-01 | TC-DL-05, TC-DL-21, TC-DL-40, TC-DL-45 |
 | DL-RX-02 | TC-DL-12, TC-DL-31, TC-DL-42 |
 | DL-RC-01 | TC-DL-03, TC-DL-05, TC-DL-12, TC-DL-30, TC-DL-31, TC-DL-32 |
 | DL-RC-02 | TC-DL-06 |
