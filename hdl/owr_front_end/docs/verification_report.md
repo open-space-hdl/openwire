@@ -10,6 +10,10 @@ regression `python run.py -p 3`, 283 of 283 tests passed.
 | `owr_front_end_tb` | 44 (TC-FE-01 to TC-FE-04 in the 11 configurations `n2m2` to `n10m10`, `n8m2`, `n2m8`) | 44 |
 | `lint/synth_check.py` (TC-FE-05) | 4 configurations that synthesise (2 and 2, 10 and 10, 8 and 2, 2 and 8 samples), 2 configurations outside the range (1 and 11) | 6 |
 
+QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression with code coverage
+(`python run.py --questa --coverage -p 1`) at a time resolution of 1 fs on 2026-12-06 with Open Logic 4.8.0-ft.2
+(release 0.2.0): all 44 tests of `owr_front_end_tb` pass with the latencies measured in GHDL.
+
 The connection to `owr_core` passes TC-CORE-20 (`front_end_4_4`).
 
 ## 2. Summary

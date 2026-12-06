@@ -4,7 +4,15 @@ The notable changes of OpenWire. The versions follow semantic versioning: 0.y.z 
 major version for an incompatible change of ports, stream formats, generics or register map, a minor version for a
 feature and a patch version for a fix.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-06
+
+Minor release: sample groups and front ends raise the data signalling rate above one bit per `LinkClk` cycle. The
+additions are compatible: the new generics keep one sample per cycle by default, the new ports have defaults, and the
+register map gains the register FRONT_END. Verified by simulation (TRL 3) on Open Logic 4.8.0-ft.2 (1f4a6c3): 283 of
+283 tests in GHDL and in QuestaSim with code coverage (`docs/coverage.md`), the PolarFire adapter in QuestaSim with
+the PolarFire library (4 of 4 tests) and the Versal adapter in the AMD Vivado simulator (2 of 2 tests). `owr_core` on
+the PolarFire adapter meets timing at `LinkClk` 100 MHz on a PolarFire MPF100T of speed grade STD (Libero SoC). The
+core and the adapters have not been tested on hardware yet.
 
 ### Added
 

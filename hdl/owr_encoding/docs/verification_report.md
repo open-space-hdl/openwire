@@ -9,10 +9,10 @@ regression `python run.py -p 3`, 283 of 283 tests passed.
 | --- | --- | --- |
 | `owr_encoding_tb` | 150: the 28 tests with one sample per cycle (4 transmit tests, TC-EN-01 and TC-EN-02 in the configuration `n1m1`; 8 receive tests in `sync_2`, `sync_3` and `sync_4`) and 122 tests of the sample groups in the configurations of the verification plan (1 to 10 samples per cycle) | 150 |
 
-QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression without code coverage
-(`python run.py --questa -p 1`) on 2026-11-18 with Open Logic 4.8.0-ft.2 (release 0.1.1): all 28 tests of that release
-pass. On 2026-10-16 with Open Logic 4.7.0-ft.6 and the same RTL they passed without code coverage and with it. The
-tests of the sample groups have run in GHDL.
+QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression with code coverage
+(`python run.py --questa --coverage -p 1`) at a time resolution of 1 fs on 2026-12-06 with Open Logic 4.8.0-ft.2
+(release 0.2.0): all 150 tests of `owr_encoding_tb` pass, the tests of the sample groups included.
+The 28 tests of release 0.1.1 passed in QuestaSim without code coverage on 2026-11-18.
 
 ## 2. Summary
 

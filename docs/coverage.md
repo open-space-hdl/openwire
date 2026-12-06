@@ -3,20 +3,25 @@
 ## 1. Method
 
 The code coverage of the OpenWire sources is measured with QuestaSim (Questa Pro Microchip Edition 2024.3) over the
-complete regression of `run.py`, the same test set that GHDL runs in CI:
+complete regression of `run.py`, the same test set that GHDL runs in CI, at the time resolution of GHDL (1 fs):
 
 ```shell
 python run.py --questa --coverage -p 1
 ```
 
-The coverage options reduce the optimisation of the simulator. The regression therefore also runs in QuestaSim without
-them (`python run.py --questa -p 1`); every test passes in both runs.
+A release whose sources changed runs the regression in QuestaSim once, with code coverage: this run is the QuestaSim
+evidence of the release and its code coverage ([conventions.md](conventions.md)). The coverage options reduce the
+optimisation of the simulator; a failure that only a fully optimised simulation shows is investigated with a run
+without them (`python run.py --questa -p 1`).
 
-The sources of `hdl/<module>/src` are compiled with `+cover=sbcef`: statements, branches, conditions, expressions
-(focused expression coverage) and state machines. Open Logic, UVVM and the testbenches are not instrumented; Open Logic
-is verified by its own regression. `run.py` merges the coverage of all tests into `coverage/coverage.ucdb` and writes
-the reports `coverage/coverage_report.txt` (details per instance) and `coverage/coverage_byfile.txt`; a design unit
-is covered when any of its instances in any test covers it.
+The sources of `hdl/<module>/src` of the modules in `component_list.txt` are compiled with `+cover=sbcef`: statements,
+branches, conditions, expressions (focused expression coverage) and state machines. Open Logic, UVVM and the testbenches
+are not instrumented; Open Logic is verified by its own regression. The front-end adapters `owr_front_end_versal` and
+`owr_front_end_polarfire` instantiate primitives of their device families and run in the simulators of their vendors
+with the primitive models (`tools/run_xsim.py`, `tools/run_polarfire.py`), without code coverage; their verification
+reports record these runs. `run.py` merges the coverage of all tests into `coverage/coverage.ucdb` and writes the
+reports `coverage/coverage_report.txt` (details per instance) and `coverage/coverage_byfile.txt`; a design unit is
+covered when any of its instances in any test covers it.
 
 Closure rules:
 
@@ -32,14 +37,13 @@ Closure rules:
 
 ## 2. Result
 
-Run on 2026-10-16 with Open Logic 4.7.0-ft.6: 111 tests, all passed, 19 minutes in one simulator process; without code
-coverage the same 111 tests pass (20 minutes). These results are also the code coverage of release 0.1.1: its RTL is
-that of 0.1.0, and its regression without code coverage passed on 2026-11-18 with Open Logic 4.8.0-ft.2 (111 of 111
-tests, 21 minutes). Numbers are covered/total bins per file; bold marks a metric with misses.
+Run of release 0.2.0 on 2026-12-06 with Open Logic 4.8.0-ft.2 at a time resolution of 1 fs: 283 tests, all passed,
+0 skipped, 38 minutes in one simulator process. Numbers are covered/total bins per file; bold marks a metric with
+misses.
 
 | File | Statements | Branches | FSM States | FSM Transitions | Conditions | Expressions |
 | --- | --- | --- | --- | --- | --- | --- |
-| `owr_core/src/owr_core.vhd` | 4/4 | 2/2 |  |  |  |  |
+| `owr_core/src/owr_core.vhd` | 14/14 | 2/2 |  |  |  |  |
 | `owr_data_link/src/owr_data_link.vhd` | 17/17 | 17/17 | 2/2 | 2/2 | **4/6** | **12/14** |
 | `owr_data_link/src/owr_data_link_flow_control.vhd` | 27/27 | 25/25 |  |  | 11/11 | 6/6 |
 | `owr_data_link/src/owr_data_link_recovery.vhd` | 25/25 | 22/22 | 3/3 | **4/5** | 2/2 |  |
@@ -47,18 +51,24 @@ tests, 21 minutes). Numbers are covered/total bins per file; bold marks a metric
 | `owr_data_link/src/owr_data_link_state_machine.vhd` | 48/48 | 50/50 | 6/6 | 10/10 | **28/31** | 12/12 |
 | `owr_data_link/src/owr_data_link_tx.vhd` | 54/54 | 39/39 |  |  | **7/8** | 4/4 |
 | `owr_encoding/src/owr_encoding.vhd` | 4/4 | 4/4 |  |  |  |  |
-| `owr_encoding/src/owr_encoding_rx.vhd` | 95/95 | 44/44 | 3/3 | **4/5** | **4/5** | 4/4 |
-| `owr_encoding/src/owr_encoding_tx.vhd` | 69/69 | 33/33 |  |  | 10/10 | 2/2 |
+| `owr_encoding/src/owr_encoding_rx.vhd` | 116/116 | **55/56** |  |  | **8/9** | 2/2 |
+| `owr_encoding/src/owr_encoding_tx.vhd` | **122/123** | **46/47** |  |  | 14/14 | 2/2 |
+| `owr_front_end/src/owr_front_end.vhd` | 22/22 | 17/17 |  |  |  | **1/2** |
+| `owr_front_end/src/owr_front_end_pkg.vhd` | **0/3** | **0/3** |  |  |  |  |
 | `owr_mib/src/owr_mib.vhd` | 20/20 | 2/2 |  |  |  | **5/6** |
 | `owr_mib/src/owr_mib_bridge.vhd` | 25/25 | 14/14 |  |  | 4/4 | **23/28** |
-| `owr_mib/src/owr_mib_regs.vhd` | 181/181 | 83/83 |  |  | **6/8** | 2/2 |
+| `owr_mib/src/owr_mib_regs.vhd` | 183/183 | 84/84 |  |  | **6/8** | 2/2 |
 | `owr_network/src/owr_network.vhd` | 23/23 |  |  |  |  | 2/2 |
 | `owr_network/src/owr_network_broadcast.vhd` | 70/70 | 36/36 |  |  | 14/14 | **30/38** |
 | `owr_network/src/owr_network_interrupt.vhd` | 75/75 | 43/43 |  |  | 6/6 |  |
 | `owr_network/src/owr_network_time_code.vhd` | 26/26 | 13/13 |  |  |  |  |
 | `owr_pkg/src/owr_cc_pulse.vhd` | 19/19 | 8/8 |  |  |  |  |
-| `owr_pkg/src/owr_pkg.vhd` | **4/9** |  |  |  |  | **0/2** |
-| Total | 824/830 (99.3 %) | 456/457 (99.8 %) | 14/14 (100.0 %) | 20/22 (90.9 %) | 104/115 (90.4 %) | 108/126 (85.7 %) |
+| `owr_pkg/src/owr_pkg.vhd` | 9/9 |  |  |  |  | 2/2 |
+| Total | 937/942 (99.5 %) | 498/504 (98.8 %) | 11/11 (100.0 %) | 16/17 (94.1 %) | 112/123 (91.1 %) | 109/126 (86.5 %) |
+
+The receive phase of `owr_encoding_rx` (parity, flag, data or control bits) advances in a procedure that decodes up to
+three bits per cycle. QuestaSim does not extract it as a state machine; its phases are the branches of the case
+statement in that procedure and are covered as branches.
 
 ## 3. Gaps found and closed
 
@@ -77,8 +87,13 @@ design defect. The tests below close these gaps.
 The remaining condition and expression misses fall into three groups, none of them behaviour without a test:
 
 - Coincidences of independent events in one clock cycle: a double error on the receive FIFO while the user is not
-  ready, a double error on an end of packet marker during the discard of a packet, a disconnect in the cycle of a
-  received bit, an EEP of a recovery while the write register of the receive handler is occupied.
+  ready, a double error on an end of packet marker during the discard of a packet, an EEP of a recovery while the
+  write register of the receive handler is occupied; a disconnect in the cycle of a receive group with more bit
+  transitions than the receiver decodes (`owr_encoding_rx.vhd` line 331), which cannot occur, because a disconnect is
+  detected only in a cycle without a transition.
+- The order of the two start flags of the generic front end (`owr_front_end.vhd` line 250): the transmit path takes
+  its first group before the receive path, behind its synchroniser and clock crossing, delivers its first, so the
+  ready flag never waits for the transmit path alone.
 - Terms that are masked by construction: the EDAC flags of a FIFO are defined only together with its valid and ready
   signals (`owr_data_link.vhd`, `owr_network_broadcast.vhd`, `owr_mib_bridge.vhd`); a grant of the request arbiter while
   the request FIFO is full; a read request or a double error in the register request FIFO while the request FIFO has no
@@ -90,15 +105,17 @@ The remaining condition and expression misses fall into three groups, none of th
 
 ## 4. Remaining misses
 
-One statement, one branch and two state machine transitions of the design remain uncovered, and five statements of a
-package function are reported as not executed. None of them is behaviour that a requirement asks for:
+Two statements, three branches and one state machine transition of the design remain uncovered, and the three
+statements and branches of a package function are reported as not executed. None of them is behaviour that a
+requirement asks for:
 
 | Location | Item not covered | Justification |
 | --- | --- | --- |
 | `owr_data_link/src/owr_data_link_rx.vhd:111`, statement 112 | Branch: N-Char lost because the write register to the receive FIFO is occupied (EVENTS.RX_OVERFLOW) | Defensive. The flow control (DL-4) gives credit only for free places of the receive FIFO, so the FIFO always accepts the word, and received N-Chars are at least four bits apart, while the write register empties in one cycle. |
 | `owr_data_link/src/owr_data_link_recovery.vhd:138` | Transition Starting to Normal | Reset input asserted in the one-cycle state Starting. The return to Normal is covered from Recovery, at the end of the recovery actions and by the port reset (TC-DL-06). |
-| `owr_encoding/src/owr_encoding_rx.vhd:320` | Transition Flag to Parity | Reset input asserted while the receiver waits for the data-control flag of a character, a state of one bit period. The phase is used only after the first Null, whose detection sets it (line 230), so its reset value has no effect; the first Null after a reset is covered by TC-EN-10. |
-| `owr_pkg/src/owr_pkg.vhd:162` to `166` | Statements: body of `xorReduce` | The calls on lines 88 and 103 of `owr_encoding_tx.vhd` are covered; QuestaSim evaluates the call without executing the body as statements. The result, the parity of every transmitted character, is checked by TC-EN-02 and TC-EN-03. |
+| `owr_encoding/src/owr_encoding_tx.vhd:309`, statement 310 | Branch: no bit boundary left beyond the group, the sample counter of the next group set to 0 | Defensive, keeps the difference in the range of the counter. The bit boundaries of a group always reach beyond it: at most `min(TxSamples_g, 3)` boundaries per group, of which only the start advances by one sample and every other by at least `ceil(TxSamples_g / 2)` samples (`RunDivMin_c`; `InitDiv_g` is at least as long, by assertion), so the position after the last boundary is at least `TxSamples_g`. |
+| `owr_encoding/src/owr_encoding_rx.vhd:296` | Branch: the transition count of a receive group not incremented (all conditions false) | Saturation of the count at `Bits_c + 1`, reached with five or more transitions in one receive group. The receiver only distinguishes up to `Bits_c` transitions from more (line 331, a receive error); TC-EN-22 covers more with four transitions in a group, and further transitions leave the count at `Bits_c + 1` and the result unchanged. The saturation keeps the variable in its range. |
+| `owr_front_end/src/owr_front_end_pkg.vhd:33` to `38` | Statements and branches: body of `frontEndRxLatency` | The function is called only with a generic as argument (`owr_front_end_tb`, `owr_core_tb_node`); QuestaSim evaluates such a call when it optimises the design, without executing the body as statements. TC-FE-02 compares the result with the measured receive latency for 2 to 10 receive samples per cycle, which covers each of the three return values. |
 
 ## 5. Reproduction
 

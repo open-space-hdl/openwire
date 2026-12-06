@@ -10,10 +10,10 @@ regression `python run.py -p 3`, 283 of 283 tests passed.
 | `owr_core_tb` | 24 (15 in the default configuration; TC-CORE-14 in `no_services`, `time_codes_only`, `interrupts_only`; TC-CORE-15 in `link_start`, `auto_start`, `link_disabled`; TC-CORE-19 in `groups_8_8`, `groups_8_2`; TC-CORE-20 in `front_end_4_4`) | 24 |
 | `lint/synth_check.py` (TC-CORE-16) | 27 configurations that synthesise, 13 configurations outside the ranges | 40 |
 
-QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression without code coverage
-(`python run.py --questa -p 1`) on 2026-11-18 with Open Logic 4.8.0-ft.2 (release 0.1.1): all 21 tests of `owr_core_tb`
-pass. On 2026-10-16 with Open Logic 4.7.0-ft.6 and the same RTL they passed without code coverage and with it. The
-tests of the sample groups (TC-CORE-19, TC-CORE-20) have run in GHDL.
+QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression with code coverage
+(`python run.py --questa --coverage -p 1`) at a time resolution of 1 fs on 2026-12-06 with Open Logic 4.8.0-ft.2
+(release 0.2.0): all 24 tests of `owr_core_tb` pass, the tests of the sample groups (TC-CORE-19,
+TC-CORE-20) included. The 21 tests of release 0.1.1 passed in QuestaSim without code coverage on 2026-11-18.
 
 ## 2. Summary
 

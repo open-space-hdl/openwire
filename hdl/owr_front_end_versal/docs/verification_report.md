@@ -9,6 +9,8 @@ Run on 2026-12-02 with the AMD Vivado 2025.2 simulator and the unisim library: `
 | `owr_front_end_versal_tb` (TC-FV-01) | Simulation done: 0 failures |
 | `owr_front_end_versal_core_tb` (TC-FV-02) | Simulation done: 0 failures |
 
+Release 0.2.0: the run of 2026-12-02 on the sources of the release passes both tests with the measured values below.
+
 ## 2. Summary
 
 Both test cases pass; every requirement of the specification is covered (see the verification plan). VSG reports no
