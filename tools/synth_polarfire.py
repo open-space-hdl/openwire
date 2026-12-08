@@ -30,12 +30,19 @@ create_clock -name {UserClk} -period 10 [get_ports {UserClk}]
 create_clock -name {MgmtClk} -period 10 [get_ports {MgmtClk}]
 """
 
-# The clocks of the PLL (LinkClk, high-speed I/O clock), RefClk, UserClk and MgmtClk are independent: the only path
-# from RefClk is the reset of the PLL and of its clock training, released before the PLL runs
-GROUPS = """\
-set_clock_groups -asynchronous -group [get_clocks {i_front_end/*}] -group [get_clocks {RefClk}] \\
-    -group [get_clocks {UserClk}] -group [get_clocks {MgmtClk}]
-"""
+# RefClk is independent of the other clocks: its only path is the reset of the PLL and of its clock training,
+# released before the PLL runs. LinkClk (output 1 of the PLL), UserClk and MgmtClk are independent clocks whose
+# crossings are Open Logic entities: each pair gets the delay constraint of the Open Logic clock crossing principles,
+# the period of the faster clock without the clock skew (-ignore_clock_latency, the SmartTime form of
+# -datapath_only), and no hold requirement. Asynchronous clock groups would leave these crossings unconstrained.
+LINK_CLK = "i_front_end/i_ccc/PF_CCC_0/pll_inst_0/OUT1"
+CROSSING_CLOCKS = {LINK_CLK: 10.0, "UserClk": 10.0, "MgmtClk": 10.0}
+GROUPS = "set_clock_groups -asynchronous -group [get_clocks {RefClk}] " \
+         "-group [get_clocks {i_front_end/* UserClk MgmtClk}]\n" + "".join(
+             f"set_max_delay -ignore_clock_latency {min(CROSSING_CLOCKS[a], CROSSING_CLOCKS[b]):.3f} "
+             f"-from [get_clocks {{{a}}}] -to [get_clocks {{{b}}}]\n"
+             f"set_min_delay -ignore_clock_latency 0.000 -from [get_clocks {{{a}}}] -to [get_clocks {{{b}}}]\n"
+             for a in CROSSING_CLOCKS for b in CROSSING_CLOCKS if a != b)
 
 # Pins of MPF100T-FCG484, GPIO bank 4 at 2.5 V: the transmit pairs in the lane of GPIO108 to GPIO113 (the transmit
 # interface with its lane controller), the receive pairs and the reference clock (CCC_NW_CLKIN_W_6) in the next lane
