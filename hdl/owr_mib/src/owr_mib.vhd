@@ -40,6 +40,8 @@ entity owr_mib is
         LinkStart_g       : boolean                 := false;
         AutoStart_g       : boolean                 := false;
         RunDiv_g          : positive range 1 to 255 := 1;
+        TxSamples_g       : positive range 1 to 10  := 1;
+        RxSamples_g       : positive range 1 to 10  := 1;
         ReadTimeoutClks_g : positive                := 1000
     );
     port (
@@ -239,7 +241,9 @@ begin
             LinkDisabled_g  => LinkDisabled_g,
             LinkStart_g     => LinkStart_g,
             AutoStart_g     => AutoStart_g,
-            RunDiv_g        => RunDiv_g
+            RunDiv_g        => RunDiv_g,
+            TxSamples_g     => TxSamples_g,
+            RxSamples_g     => RxSamples_g
         )
         port map (
             Clk              => Clk,

@@ -9,7 +9,8 @@
 -- Test harness of the Encoding layer: owr_encoding at 100 MHz with the Data-Strobe far-end model
 -- (instance 0). The characters of the transmitter come from the transmit queue of instance 1 of
 -- owr_tb_farend_pkg.FarEnd_v (a Null when it is empty), the received characters are logged in the receive
--- log of instance 1.
+-- log of instance 1. With more than one sample per cycle (or an additional receive delay) the sample line
+-- model owr_tb_line_model connects the sample groups of the port to the lines.
 --
 -- Documentation: hdl/owr_encoding/docs/verification_plan.md
 
@@ -30,7 +31,10 @@ library work;
 ---------------------------------------------------------------------------------------------------
 entity owr_encoding_th is
     generic (
-        SyncStages_g : positive range 2 to 4 := 2
+        SyncStages_g : positive range 2 to 4  := 2;
+        TxSamples_g  : positive range 1 to 10 := 1;
+        RxSamples_g  : positive range 1 to 10 := 1;
+        RxDelay_g    : natural range 0 to 14  := 0
     );
     port (
         Clk           : out   std_logic;
@@ -58,6 +62,15 @@ architecture sim of owr_encoding_th is
 
     constant ClkPeriod_c : time := 10 ns;
 
+    -- Receive latency of the line model: one cycle when it samples, plus its additional delay
+    function rxLatency return natural is
+    begin
+        if RxSamples_g > 1 or RxDelay_g > 0 then
+            return 1 + RxDelay_g;
+        end if;
+        return 0;
+    end function;
+
     signal Clk_i     : std_logic := '0';
     signal TxKind    : CharKind_t;
     signal TxData    : std_logic_vector(7 downto 0);
@@ -72,6 +85,10 @@ architecture sim of owr_encoding_th is
     signal SOut      : std_logic;
     signal DIn       : std_logic;
     signal SIn       : std_logic;
+    signal SmpDOut   : std_logic_vector(TxSamples_g - 1 downto 0);
+    signal SmpSOut   : std_logic_vector(TxSamples_g - 1 downto 0);
+    signal SmpDIn    : std_logic_vector(RxSamples_g - 1 downto 0);
+    signal SmpSIn    : std_logic_vector(RxSamples_g - 1 downto 0);
 
     function toKind (kind : TbCharKind_t) return CharKind_t is
     begin
@@ -125,7 +142,10 @@ begin
     i_dut : entity work.owr_encoding
         generic map (
             ClkFreq_g    => 100.0e6,
-            SyncStages_g => SyncStages_g
+            SyncStages_g => SyncStages_g,
+            TxSamples_g  => TxSamples_g,
+            RxSamples_g  => RxSamples_g,
+            RxLatency_g  => rxLatency
         )
         port map (
             Clk           => Clk_i,
@@ -145,10 +165,29 @@ begin
             Rx_ParityErr  => ParityErr,
             Rx_EscErr     => EscErr,
             Rx_Disconnect => DiscEvt,
-            Spw_DOut      => DOut,
-            Spw_SOut      => SOut,
-            Spw_DIn       => DIn,
-            Spw_SIn       => SIn
+            Smp_DOut      => SmpDOut,
+            Smp_SOut      => SmpSOut,
+            Smp_DIn       => SmpDIn,
+            Smp_SIn       => SmpSIn
+        );
+
+    i_line : entity work.owr_tb_line_model
+        generic map (
+            ClkPeriod_g => ClkPeriod_c,
+            TxSamples_g => TxSamples_g,
+            RxSamples_g => RxSamples_g,
+            RxDelay_g   => RxDelay_g
+        )
+        port map (
+            Clk       => Clk_i,
+            Smp_DOut  => SmpDOut,
+            Smp_SOut  => SmpSOut,
+            Line_DOut => DOut,
+            Line_SOut => SOut,
+            Line_DIn  => DIn,
+            Line_SIn  => SIn,
+            Smp_DIn   => SmpDIn,
+            Smp_SIn   => SmpSIn
         );
 
     Spw_DOut <= DOut;

@@ -59,9 +59,9 @@ registers:
 
   - name: LINK_SPEED
     offset: 0x14
-    description: "Data signalling rate of the transmitter (ECSS 5.4.11): bit period in LinkClk cycles"
+    description: "Data signalling rate of the transmitter (ECSS 5.4.11): bit period in transmit samples"
     fields:
-      - {name: RUN_DIV, bits: "7:0", access: RW, reset: RunDiv_g, description: "Bit period in the Run state (1 to 255, 0 is treated as 1)"}
+      - {name: RUN_DIV, bits: "7:0", access: RW, reset: RunDiv_g, description: "Bit period in the Run state (1 to 255); values below ceil(TX_SAMPLES / 2) are treated as ceil(TX_SAMPLES / 2), 0 as 1 with one transmit sample"}
       - {name: INIT_DIV, bits: "15:8", access: RO, reset: InitDiv, description: "Bit period outside Run (10 Mb/s)"}
 
   - name: PORT_STATUS
@@ -168,6 +168,13 @@ registers:
     fields:
       - {name: VALID, bits: "15:0", access: RC, reset: 0, description: Valid time-codes received}
       - {name: INVALID, bits: "31:16", access: RC, reset: 0, description: Invalid time-codes received}
+
+  - name: FRONT_END
+    offset: 0x4C
+    description: "Samples of data and strobe per LinkClk cycle (cores without the register read 0: one)"
+    fields:
+      - {name: TX_SAMPLES, bits: "7:0", access: RO, reset: TxSamples_g, description: "Transmit samples per LinkClk cycle: the unit of LINK_SPEED is the LinkClk period divided by this number"}
+      - {name: RX_SAMPLES, bits: "15:8", access: RO, reset: RxSamples_g, description: Receive samples per LinkClk cycle}
 
   - name: INT_CTRL
     offset: 0x50

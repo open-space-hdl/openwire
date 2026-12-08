@@ -5,15 +5,18 @@
 Run on 2026-10-12 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20:
 `python run.py "*owr_pkg*" "*owr_cc_pulse*"`.
 
+Run on 2026-12-02 with GHDL 6.0.0 (mcode), VUnit 5.0.0.dev7, UVVM 2026.03.20, Open Logic 4.8.0-ft.2: complete
+regression `python run.py -p 3`, 283 of 283 tests passed. The tests of this module are unchanged and pass.
+
 | Testbench | Tests | Passed |
 | --- | --- | --- |
 | `owr_pkg_tb` | 3 | 3 |
 | `owr_cc_pulse_tb` | 12 (4 tests in 3 configurations) | 12 |
 
-QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression without code coverage
-(`python run.py --questa -p 1`) on 2026-11-18 with Open Logic 4.8.0-ft.2 (release 0.1.1): all 3 tests of `owr_pkg_tb`
-and all 12 tests of `owr_cc_pulse_tb` pass. On 2026-10-16 with Open Logic 4.7.0-ft.6 and the same RTL they passed
-without code coverage and with it.
+QuestaSim (Questa Pro Microchip Edition 2024.3), complete regression with code coverage
+(`python run.py --questa --coverage -p 1`) at a time resolution of 1 fs on 2026-12-06 with Open Logic 4.8.0-ft.2
+(release 0.2.0): all 3 tests of `owr_pkg_tb` and all 12 tests of `owr_cc_pulse_tb` pass. They
+passed in QuestaSim without code coverage on 2026-11-18 (release 0.1.1).
 
 ## 2. Summary
 

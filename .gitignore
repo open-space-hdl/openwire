@@ -18,3 +18,5 @@ vivado_out/
 *_Alert.txt
 *_Log.txt
 coverage/
+# Libero SoC
+libero_out/

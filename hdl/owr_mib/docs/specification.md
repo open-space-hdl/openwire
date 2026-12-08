@@ -35,6 +35,7 @@ register map is generated from `regs/owr_regs.yml` by `tools/regmap.py` ([regist
 | MG-RF-06 | Every register shall have the reset value of the register description; reset values of the port control and the link speed shall be generics, so that a port without software starts the link. | none |
 | MG-RF-07 | Sticky flags shall be set by events and cleared by writing one; counters shall saturate and be cleared by any write; an event in the cycle of a clear shall be kept. | none |
 | MG-RF-08 | The interrupt output shall be the OR of the error and event flags enabled by the interrupt enable registers. | none |
+| MG-RF-09 | The register file shall show the transmit and receive samples per `LinkClk` cycle (FRONT_END), the unit of the link speed and of the initial bit period. | 5.4.11, 5.7.4 |
 
 ### 2.3 Register bridge (MG-2)
 

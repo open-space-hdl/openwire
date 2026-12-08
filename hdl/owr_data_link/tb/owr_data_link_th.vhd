@@ -28,8 +28,10 @@ library work;
 ---------------------------------------------------------------------------------------------------
 entity owr_data_link_th is
     generic (
-        TxFifoDepth_g : positive := 64;
-        RxFifoDepth_g : positive := 64
+        TxFifoDepth_g : positive               := 64;
+        RxFifoDepth_g : positive               := 64;
+        TxSamples_g   : positive range 1 to 10 := 1;
+        RxSamples_g   : positive range 1 to 10 := 1
     );
     port (
         LinkClk  : out   std_logic;
@@ -79,7 +81,9 @@ begin
             RxVvcIdx_g    => VvcARx_c,
             BcLogIdx_g    => BcLogA_c,
             TxFifoDepth_g => TxFifoDepth_g,
-            RxFifoDepth_g => RxFifoDepth_g
+            RxFifoDepth_g => RxFifoDepth_g,
+            TxSamples_g   => TxSamples_g,
+            RxSamples_g   => RxSamples_g
         )
         port map (
             LinkClk  => LinkClk_i,
@@ -99,7 +103,9 @@ begin
             RxVvcIdx_g    => VvcBRx_c,
             BcLogIdx_g    => BcLogB_c,
             TxFifoDepth_g => TxFifoDepth_g,
-            RxFifoDepth_g => RxFifoDepth_g
+            RxFifoDepth_g => RxFifoDepth_g,
+            TxSamples_g   => TxSamples_g,
+            RxSamples_g   => RxSamples_g
         )
         port map (
             LinkClk  => LinkClk_i,

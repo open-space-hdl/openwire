@@ -1,6 +1,6 @@
 # OpenWire Architecture
 
-Version 0.1. This file is the reference for the architecture and is versioned with the code.
+Version 0.2. This file is the reference for the architecture and is versioned with the code.
 
 ## 1 Purpose, scope and references
 
@@ -19,6 +19,9 @@ interfaces, the ECSS requirements each block owns and the Open Logic entities ea
 - Management Information Base (MIB) with all management parameters of a node and an AXI4-Lite register interface.
 - The interface to the line drivers and receivers of the Physical layer (data, strobe and enable signals), clocking,
   reset, fault tolerance and the verification architecture.
+- Front ends: the exchange of data and strobe with the serialisers and deserialisers of the target I/O as groups of
+  line samples per clock cycle, a technology-independent front end, and front-end adapters for AMD Versal and
+  Microchip PolarFire devices.
 
 ### Out of scope
 
@@ -33,10 +36,17 @@ interfaces, the ECSS requirements each block owns and the Open Logic entities ea
 
 ### Target technology
 
-OpenWire contains no vendor code. The receiver samples the data and strobe signals with the port clock, the
-transmitter derives the bit rate from the port clock with an integer divider, and every RAM and clock domain crossing
-is an Open Logic entity. The port therefore runs on any FPGA whose I/O buffers provide LVDS (or LVTTL inside a unit,
-ECSS 5.3.6.1b); the I/O buffers are instantiated by the design that integrates the port.
+The core `owr_core` contains no vendor code. It exchanges data and strobe as groups of line samples: `TxSamples_g`
+transmit samples and `RxSamples_g` receive samples per port clock cycle. The receiver recovers the bits from the
+samples, the transmitter places every bit edge on a sample with an integer divider, and every RAM and clock domain
+crossing is an Open Logic entity. With one sample per cycle the samples are the line signals themselves, and the port
+runs on any FPGA whose I/O buffers provide LVDS (or LVTTL inside a unit, ECSS 5.3.6.1b); the I/O buffers are then
+instantiated by the design that integrates the port. With several samples per cycle a front end serialises and
+deserialises the groups at a multiple of the port clock: the technology-independent front end `owr_front_end` in
+fabric flip-flops, or a front-end adapter that uses the I/O serialisers and deserialisers of a device family
+(`owr_front_end_versal`, `owr_front_end_polarfire`). The adapters are target modules that use vendor primitives; they
+are not part of `owr_core`. With a front end the data signalling rate is no longer bound to one bit per port clock
+cycle.
 
 ### Project
 
@@ -113,7 +123,8 @@ Three properties of the standard shape the architecture more than any single fea
 | Driver | Consequence |
 | --- | --- |
 | Use in space: single event upsets in RAMs, registers and clock domain crossings | SECDED ECC on every FIFO, TMR synchronisers on every crossing and on the reset, data and strobe inputs, state machines with a recovery state, an EDAC monitor in the MIB, the TMR of the synthesis tool for all other logic (P5) |
-| Technology independence | A sampling receiver and an integer bit-rate divider in the port clock domain; no vendor primitive (P10) |
+| Technology independence | A sampling receiver and an integer bit-rate divider in the port clock domain; no vendor primitive in the core (P10) |
+| Data signalling rates above the fabric clock | Sample groups between the Encoding layer and a front end; the serialisers and deserialisers of the I/O run at a multiple of the port clock (D10, D11) |
 | Integration | AXI4-Stream user ports, one AXI4-Lite register file, independent user and management clocks (P7) |
 | Verifiability | Every block is verified through its ports, with an independent character-level model of the far end (P8, section 9) |
 | Reuse | Every generic function comes from Open Logic; custom logic is limited to the SpaceWire protocol functions (P9) |
@@ -143,7 +154,7 @@ Three properties of the standard shape the architecture more than any single fea
 | P7 | One management interface | All management parameters of ECSS 5.7 live in one register file behind one AXI4-Lite port, generated from a single register description (VHDL package, documentation, C header). |
 | P8 | Verifiable in isolation | Each block has a specification and a unit testbench that drives only its ports. Layer and core benches connect real blocks; the far end of the link is a character-level model written independently of the RTL. |
 | P9 | Reuse before design | A function available in Open Logic (FIFO, crossing, synchroniser, arbiter, AXI4-Lite slave, ECC monitor) is instantiated, not rewritten. |
-| P10 | No vendor code | The port has no vendor primitive; the I/O buffers are outside the port. |
+| P10 | No vendor code in the core | The core has no vendor primitive; the I/O buffers and the vendor serialisers and deserialisers are outside the core, in the integrating design or in a front-end adapter module. |
 
 ## 6 Architecture overview
 
@@ -163,8 +174,8 @@ The FIFOs on the clock domain boundaries (dashed lines) are the only data crossi
 
 | ID | Decision | Reason |
 | --- | --- | --- |
-| D1 | The receiver samples data and strobe with the port clock (one sample per clock cycle) after a TMR synchroniser (two stages by default) and recovers a bit on every change of Data XOR Strobe | Technology independent; tolerant of simultaneous transitions (ECSS 5.4.4f): a simultaneous transition loses two bits, which the parity check detects |
-| D2 | The transmitter shifts one bit per bit period of an integer number of port clock cycles: the initial divider gives 10 Mb/s from the port clock frequency, the run divider is the link speed parameter | Technology independent; the bit rate is exact and free of jitter |
+| D1 | The receiver takes `RxSamples_g` samples of data and strobe per port clock cycle (one sample: the line signals themselves), passes them through a TMR synchroniser (two stages by default) and recovers a bit on every change of Data XOR Strobe between consecutive samples, also across two groups | Technology independent; tolerant of simultaneous transitions (ECSS 5.4.4f): a simultaneous transition loses two bits, which the parity check detects |
+| D2 | The transmitter places every bit edge on one of the `TxSamples_g` samples of a cycle; a bit lasts an integer number of sample periods: the initial divider gives 10 Mb/s from the sample rate, the run divider is the link speed parameter | Technology independent; the bit rate is exact and free of jitter; one serialiser serves the initial and the run rate |
 | D3 | The receiver passes a character to the Data Link layer only after the parity bit of the next character has been checked | ECSS 5.4.2c with the parity coverage of ECSS 5.4.3.4b |
 | D4 | The packet ports carry one N-Char per beat: a beat with `TLast` = '1' is the end of packet marker (`TData(0)` = '0' EOP, '1' EEP) and carries no data byte | Packets of zero data characters (ECSS 5.6.2.1d) and EEPs are represented without a sideband; the beat count equals the N-Char count of the flow control |
 | D5 | The transmit FIFO and the receive FIFO of ECSS 5.2.8 are the crossings between `UserClk` and `LinkClk` | One buffer and one crossing per direction |
@@ -172,6 +183,10 @@ The FIFOs on the clock domain boundaries (dashed lines) are the only data crossi
 | D7 | The Network layer functions of the node (time-code register, interrupt registers and timers, broadcast code priority) are in `LinkClk`; requests and indications of the user ports cross through one FT FIFO per direction | The priority of ECSS 5.6.3d acts on pending codes in the domain of the Data Link layer; one crossing per direction |
 | D8 | The protocol state machines have a defined recovery state: the `when others` branch leads to it from an illegal state where the synthesis tool implements the state machine safe, and the reset input and the port reset restart it from any state | The core adds no TMR of its own to the state machines; their registers rely on the TMR of the synthesis tool like all other logic (P5), and a state machine that reaches an illegal state recovers through its recovery state and the link protocol |
 | D9 | A double error read from a FIFO is contained: an N-Char becomes an EEP followed by the discard of the rest of the packet, a broadcast request or indication is discarded, a register access or response is dropped (the read then ends with SLVERR after the read timeout) | Corrupted data is never passed on as valid (P5) |
+| D10 | The Encoding layer exchanges groups of line samples with the front end, sample 0 first in time, one group every port clock cycle without handshake; it processes at most two bits per cycle in the transmitter and three in the receiver | A bit spans a variable number of samples (10 Mb/s initial rate and run rate on one serialiser); characters have at least four bits, so the Data Link layer still sees at most one character or event per cycle; the third receive bit absorbs the edge clustering of a far end at the same maximum rate |
+| D11 | The sample clocks of a front end are integer multiples of the port clock and phase aligned with it; they are generated outside the core | The groups are synchronous to the port clock: no crossing between the front end and the core |
+| D12 | More than three bit transitions in one receive group are a receive error, reported as a parity error | Bits cannot be decoded at that rate; corrupted data is never passed (ECSS 5.4.2c, f) |
+| D13 | The receive samples always pass the TMR synchroniser of the receiver, also behind a deserialiser of the I/O | The deserialiser captures asynchronous signals; the synchroniser adds resolution time and triplicated first stages; the path with one sample per cycle is unchanged |
 
 ### Clock domains
 
@@ -181,7 +196,9 @@ The FIFOs on the clock domain boundaries (dashed lines) are the only data crossi
 | `UserClk` | User side of the transmit and receive FIFOs and of the broadcast FIFOs | Any |
 | `MgmtClk` | AXI4-Lite slave and the bus side of the register bridge | Any |
 
-The three clocks may be the same clock; every crossing works for any frequency ratio.
+The three clocks may be the same clock; every crossing works for any frequency ratio. A front end with several samples
+per cycle adds its sample clocks (the I/O clock of the serialisers and deserialisers): integer multiples of `LinkClk`,
+phase aligned, generated by the front-end adapter or by the integrating design (D11).
 
 ### Crossings
 
@@ -212,7 +229,8 @@ stages.
 | Transmit character | DL-5 and EN-1 | Character kind (Null, FCT, data, EOP, EEP, broadcast code) and 8 bit data; presented continuously, taken by a one-cycle acknowledge at the character boundary | Valid / ready with valid always set |
 | Receive character | EN-2 and the Data Link blocks | Character kind and 8 bit data; error events (parity, ESC, disconnect), gotNull level | Valid (one-cycle events) |
 | Encoding control | DL-3 and EN-1 / EN-2 | Transmit Enable, Receive Enable, run rate select | Levels |
-| Data and strobe | EN-1 / EN-2 and the I/O buffers | `Spw_DOut`, `Spw_SOut`, `Spw_DIn`, `Spw_SIn`, driver and receiver enables | Single-ended logic signals |
+| Data and strobe | EN-1 / EN-2 and the I/O buffers (one sample per cycle) | `Spw_DOut`, `Spw_SOut`, `Spw_DIn`, `Spw_SIn`, driver and receiver enables | Single-ended logic signals |
+| Sample groups | EN-1 / EN-2 and a front end (FE-1 to FE-3) | `Smp_DOut`, `Smp_SOut` (`TxSamples_g` bits), `Smp_DIn`, `Smp_SIn` (`RxSamples_g` bits), sample 0 first in time | One group every `LinkClk` cycle, no handshake (D10) |
 | Register bus | MG-2 and the user | ECSS 5.7 parameters | AXI4-Lite (`olo_axi_lite_slave`) |
 
 ### Reset
@@ -226,8 +244,9 @@ broadcast codes and the interrupt registers. It does not change the configuratio
 
 ## 7 Building block specifications
 
-The port has 19 building blocks in five groups. Each block lists its responsibility, the Open Logic entities it is
-built from and the ECSS requirements it owns (P1: no clause is owned twice).
+The port has 19 building blocks in five groups; the front ends FE-1 to FE-3 of section 7.5 connect the sample groups
+to the pins. Each block lists its responsibility, the Open Logic entities it is built from and the ECSS requirements it
+owns (P1: no clause is owned twice).
 
 ### 7.1 Network layer
 
@@ -254,23 +273,41 @@ built from and the ECSS requirements it owns (P1: no clause is owned twice).
 
 | ID | Block | Responsibility | Open Logic | ECSS |
 | --- | --- | --- | --- | --- |
-| EN-1 | Transmitter | Character and control code encoding with odd parity, serialisation, Data-Strobe encoding, first Null, controlled reset of data and strobe, initial and run data signalling rates | none | 5.2.8f, 5.4.2a, e.1, 5.4.3 (encoding), 5.4.4a to e, 5.4.5, 5.4.10, 6.3.1 |
-| EN-2 | Receiver | Data-Strobe decoding, de-serialisation, character decoding, Null detection and gotNull, parity error, ESC error, disconnect, characters passed only after the parity check | `olo_intf_sync` | 5.2.8g, 5.4.2b to d, e.2, f, 5.4.3 (decoding), 5.4.4f, 5.4.6 to 5.4.9, 6.3.2 |
-| EN-3 | Port loopback | Loops data and strobe of the transmitter back to the receiver (MIB) | none | 5.6.10f |
+| EN-1 | Transmitter | Character and control code encoding with odd parity, serialisation, Data-Strobe encoding into transmit sample groups (up to two bits per cycle), first Null, controlled reset of data and strobe, initial and run data signalling rates in sample periods | none | 5.2.8f, 5.4.2a, e.1, 5.4.3 (encoding), 5.4.4a to e, 5.4.5, 5.4.10, 6.3.1 |
+| EN-2 | Receiver | Data-Strobe decoding from receive sample groups (up to three bits per cycle), de-serialisation, character decoding, Null detection and gotNull, parity error, ESC error, disconnect, characters passed only after the parity check | `olo_intf_sync` | 5.2.8g, 5.4.2b to d, e.2, f, 5.4.3 (decoding), 5.4.4f, 5.4.6 to 5.4.9, 6.3.2 |
+| EN-3 | Port loopback | Loops the transmit sample groups back to the receiver (MIB), resampled when the numbers of samples differ | none | 5.6.10f |
 
 ### 7.4 Receiver timing
 
 The receiver recovers a bit when Data XOR Strobe changes between two samples. Two transitions are resolved when a
-sampling edge lies between them, so the minimum tolerated separation between signal edges (MinsepIN, ECSS 5.3.7.2j)
-is one `LinkClk` period plus the setup and hold window of the input flip-flops. With `LinkClk` = 200 MHz, MinsepIN is
-5 ns plus the flip-flop window; the maximum receive data signalling rate follows from ECSS 5.3.7.2l with the skew and
-jitter of the transmitter and the cable assembly.
+sample lies between them, and at most three transitions may fall into one group (D10). With the sample period
+`Ts` = `LinkClk` period / `RxSamples_g` and the capture window `tw` of the input flip-flops (setup, hold, jitter of the
+sample clock and the skew between the data and strobe capture paths), the minimum tolerated separation between signal
+edges (MinsepIN, ECSS 5.3.7.2j) is:
+
+```text
+MinsepIN = Ts + tw                                for RxSamples_g <= 3
+MinsepIN = max(Ts + tw, LinkClk period / 3)       for RxSamples_g > 3
+```
+
+With one sample per cycle at `LinkClk` = 200 MHz, MinsepIN is 5 ns plus the window; with eight samples per cycle at
+150 MHz it is 2.22 ns. The maximum receive data signalling rate follows from ECSS 5.3.7.2l with the skew and jitter of
+the transmitter and the cable assembly.
 
 ### 7.5 Physical layer interface
 
 | ID | Block | Responsibility | Open Logic | ECSS |
 | --- | --- | --- | --- | --- |
-| PH-1 | Line driver and receiver interface | Single-ended data and strobe of the transmitter and receiver, line driver enable and line receiver enable for the I/O buffers of the target; the LVDS buffers (or LVTTL inside a unit), the board and the harness belong to the target | none | 5.2.5, 5.2.8h, i, 5.3.6, 5.3.7, 6.4 |
+| PH-1 | Line driver and receiver interface | Single-ended data and strobe of the transmitter and receiver (one sample per cycle) or the sample groups for a front end, line driver enable and line receiver enable for the I/O buffers of the target; the LVDS buffers (or LVTTL inside a unit), the board and the harness belong to the target | none | 5.2.5, 5.2.8h, i, 5.3.6, 5.3.7, 6.4 |
+
+The front ends connect the sample groups to the pins. FE-1 is part of the delivered core sources; FE-2 and FE-3 are
+target modules that use vendor primitives and are not part of `owr_core`.
+
+| ID | Block | Responsibility | Open Logic | ECSS |
+| --- | --- | --- | --- | --- |
+| FE-1 | Generic front end (`owr_front_end`) | Serialiser and deserialiser in fabric flip-flops at `TxSamples_g` and `RxSamples_g` times the port clock, single-ended data and strobe, triplicated input synchroniser | `olo_base_cc_n2xn`, `olo_base_cc_xn2n`, `olo_base_wconv_n2xn`, `olo_base_wconv_xn2n`, `olo_intf_sync` | none owned (6.4 for PH-1) |
+| FE-2 | Versal front end (`owr_front_end_versal`) | LVDS data and strobe through the double data rate registers of the I/O logic (ODDRE1, IDDRE1): two samples per cycle in both directions | none | none owned (5.3.6, 6.4 for PH-1) |
+| FE-3 | PolarFire front end (`owr_front_end_polarfire`) | LVDS data and strobe through the IOD of PolarFire and PolarFire SoC: transmit gearing with eight samples per cycle, receive DDR registers with two samples per cycle, port clock from the transmit CCC | none | none owned (5.3.6, 6.4 for PH-1) |
 
 ### 7.6 Management
 
@@ -289,7 +326,9 @@ jitter of the transmitter and the cable assembly.
 | `olo_base_cc_bits` | MG-1, MG-3 | Interrupt output to `MgmtClk`; request and acknowledge levels of `owr_cc_pulse` (ECC events and injection commands across domains) |
 | `olo_base_cc_reset` | MG-3 | Coupled resets of both sides of `owr_cc_pulse` |
 | `olo_ft_ecc_monitor` | MG-3 | SEC and DED counters per FIFO, DED sticky flags |
-| `olo_intf_sync` | EN-2 | Triplicated synchroniser of the asynchronous data and strobe inputs |
+| `olo_intf_sync` | EN-2, FE-1 | Triplicated synchroniser of the data and strobe inputs and of the receive sample groups |
+| `olo_base_cc_n2xn`, `olo_base_cc_xn2n` | FE-1 | Crossing of the sample groups between `LinkClk` and the phase-aligned sample clocks |
+| `olo_base_wconv_xn2n`, `olo_base_wconv_n2xn` | FE-1 | Serialisation and deserialisation of the sample groups |
 | `olo_base_reset_gen` | MG-4 | Triplicated reset synchroniser per clock domain |
 | `olo_base_arb_prio` | NI-3, NI-4 | Priority of broadcast requests and of pending interrupt codes |
 | `olo_axi_lite_slave` | MG-2 | AXI4-Lite access to the register file |
@@ -313,8 +352,9 @@ names its ECSS clauses, so the traceability matrix of section 10 is checked by `
 | Level | Scope | Bench | Checks |
 | --- | --- | --- | --- |
 | Unit | One block or one layer (for example EN-2, DL-3) | `<entity>_th.vhd` (clocks, DUT, models) and `<entity>_tb.vhd` (VUnit runner, one `run("test_...")` per test of the verification plan) | UVVM checks and scoreboards, directed tests at the block ports |
-| Layer | Encoding and Data Link layer of one port against a far-end model at character level | Data-Strobe model of the far end: sends any character sequence (also illegal ones) with a configurable bit rate, injects parity errors, simultaneous transitions and disconnects; decodes and logs every character the port sends | Character order, timing of the state machine, flow control, error recovery |
-| Core | Two cores back to back through a link model, and one core against the far-end model | AXI4-Stream VVCs on the packet ports, AXI4-Lite VVC on the MIB, link model with propagation delay, bit errors and disconnects | Packet integrity and order, time-codes and interrupts end to end, MIB programming sequences, recovery after every injected error, throughput |
+| Layer | Encoding and Data Link layer of one port against a far-end model at character level | Data-Strobe model of the far end: sends any character sequence (also illegal ones) with a configurable bit rate, skew between data and strobe and edge jitter, injects parity errors, simultaneous transitions and disconnects; decodes and logs every character the port sends. With several samples per cycle a sample line model between the port and the far end converts the line signals into sample groups and back | Character order, timing of the state machine, flow control, error recovery, bit recovery at every position in a group |
+| Core | Two cores back to back through a link model, and one core against the far-end model | AXI4-Stream VVCs on the packet ports, AXI4-Lite VVC on the MIB, link model with propagation delay, bit errors and disconnects; cores with sample groups through the sample line model or through FE-1 | Packet integrity and order, time-codes and interrupts end to end, MIB programming sequences, recovery after every injected error, throughput |
+| Target | A front-end adapter alone and with the core against the far-end model at the pins | Simulation models of the vendor (AMD Vivado simulator with the unisim library, QuestaSim with the PolarFire library) | Sample order, start at 10 Mb/s, run rates, packets, disconnect time at the pins, reset and ready |
 
 ### Framework
 
@@ -323,7 +363,9 @@ names its ECSS clauses, so the traceability matrix of section 10 is checked by `
   functional coverage.
 - The far-end model and the link model are behavioural VHDL in `tb/`. They encode and decode characters with their
   own implementation of ECSS 5.4.3 and 5.4.4, in continuous time and independent of the sampling clock of the port.
-- Simulator: GHDL for every test; QuestaSim for code coverage.
+- Simulator: GHDL for every test of the core and of FE-1; QuestaSim for code coverage. The front-end adapters use
+  vendor simulation models: FE-2 runs in the AMD Vivado simulator, FE-3 in QuestaSim with the PolarFire library; these
+  benches run locally (`tools/run_xsim.py` and the QuestaSim runner), not in the CI.
 
 ### Rules
 
@@ -350,7 +392,7 @@ table, the module specifications and the verification plans, lists the requireme
 | 5.2.8 | SpaceWire port architecture | Core | DL-1 to DL-4, EN-1, EN-2, PH-1 | Core |
 | 5.3.2 to 5.3.5 | Cables, connectors, cable assemblies, PCB tracks | Out of scope (board and harness) |  |  |
 | 5.3.6 | Line drivers and receivers | PH-1 | target I/O buffers | Target |
-| 5.3.7 | Data-Strobe skew | PH-1 | EN-2 (MinsepIN) | Unit |
+| 5.3.7 | Data-Strobe skew | PH-1 | EN-2 (MinsepIN), FE-1 to FE-3 | Unit |
 | 5.3.8 | Physical layer management parameters | MG-1 | PH-1 | Core |
 | 5.4.2 | Serialisation and de-serialisation | EN-1 (transmit), EN-2 (receive) |  | Unit |
 | 5.4.3 | Character and control code encoding | EN-1 (encode), EN-2 (decode) |  | Unit |
@@ -360,7 +402,7 @@ table, the module specifications and the verification plans, lists the requireme
 | 5.4.7 | Parity error | EN-2 |  | Unit |
 | 5.4.8 | Disconnect | EN-2 |  | Unit |
 | 5.4.9 | ESC error | EN-2 |  | Unit |
-| 5.4.10 | Data signalling rate | EN-1 | EN-2, MG-1 | Unit |
+| 5.4.10 | Data signalling rate | EN-1 | EN-2, MG-1, FE-1 to FE-3 | Unit |
 | 5.4.11 | Encoding layer management parameters | MG-1 | EN-1 | Core |
 | 5.5.2 | Data Link layer interfaces | DL-5 (a, b, e), DL-6 (c, d, f, g), DL-3 (h, i) | EN-1, EN-2 | Layer |
 | 5.5.3 | Data Link layer management interface | DL-3 (a), MG-1 (b) | DL-4 | Layer |
@@ -389,7 +431,7 @@ table, the module specifications and the verification plans, lists the requireme
 | 6.2.2 | Broadcast code service interface | DL-5 (request), DL-6 (indication) | NI-4 | Layer |
 | 6.3.1 | Encoding service interface | EN-1 | DL-3 | Unit |
 | 6.3.2 | Decoding service interface | EN-2 | DL-3 | Unit |
-| 6.4 | Physical layer service interface | PH-1 |  | Core |
+| 6.4 | Physical layer service interface | PH-1 | FE-1 to FE-3 | Core |
 | 6.5 | MIB service interface | MG-1 | MG-2 | Unit |
 
 ## 11 Development plan
@@ -401,3 +443,6 @@ table, the module specifications and the verification plans, lists the requireme
 5. MIB (MG-1 to MG-3) with the generated register map.
 6. Core top level (MG-4) with core tests of two ports and of a port against the far-end model, the compliance matrix
    and the synthesizability check.
+7. Sample groups (release 0.2.0): Encoding layer with sample groups (EN-1 to EN-3), the sample line model and the
+   far-end skew and jitter, the generic front end (FE-1), then the front-end adapters for Versal (FE-2) and PolarFire
+   (FE-3) with their vendor simulations and synthesis checks.

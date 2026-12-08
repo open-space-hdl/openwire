@@ -39,7 +39,9 @@ entity owr_mib_regs is
         LinkDisabled_g  : boolean                 := false;
         LinkStart_g     : boolean                 := false;
         AutoStart_g     : boolean                 := false;
-        RunDiv_g        : positive range 1 to 255 := 1
+        RunDiv_g        : positive range 1 to 255 := 1;
+        TxSamples_g     : positive range 1 to 10  := 1;
+        RxSamples_g     : positive range 1 to 10  := 1
     );
     port (
         Clk              : in    std_logic;
@@ -115,7 +117,7 @@ end entity;
 ---------------------------------------------------------------------------------------------------
 architecture rtl of owr_mib_regs is
 
-    constant InitDiv_c    : positive                     := initDivider(LinkClkFreq_g);
+    constant InitDiv_c    : positive                     := initDivider(real(TxSamples_g) * LinkClkFreq_g);
     constant IntTick_c    : natural                      := maximum(1, timeCycles(1.0e-6, LinkClkFreq_g));
     constant KHz_c        : natural                      := integer(LinkClkFreq_g / 1000.0);
     constant TimerWidth_c : std_logic_vector(4 downto 0) := std_logic_vector(to_unsigned(IntTimerWidth_g, 5));
@@ -441,6 +443,10 @@ begin
 
             when RegTcCounts_c =>
                 Rd_v := std_logic_vector(r.CntTcInvalid & r.CntTcValid);
+
+            when RegFrontEnd_c =>
+                Rd_v(FrontEndTxSamplesHi_c downto FrontEndTxSamplesLo_c) := std_logic_vector(to_unsigned(TxSamples_g, 8));
+                Rd_v(FrontEndRxSamplesHi_c downto FrontEndRxSamplesLo_c) := std_logic_vector(to_unsigned(RxSamples_g, 8));
 
             when RegIntCtrl_c =>
                 Rd_v(IntCtrlAckMode_c) := r.AckMode;

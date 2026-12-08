@@ -8,7 +8,8 @@
 ---------------------------------------------------------------------------------------------------
 -- OpenWire core: SpaceWire port with a node interface (ECSS-E-ST-50-12C Rev.1): packet, time-code
 -- and distributed interrupt services on AXI4-Stream, the Management Information Base on AXI4-Lite
--- and the data and strobe signals for the line drivers and receivers of the target.
+-- and the data and strobe signals for the line drivers and receivers of the target, directly or as
+-- groups of samples for a front end.
 --
 -- Documentation: hdl/owr_core/docs/architecture.md, docs/user_guide.md
 
@@ -41,7 +42,10 @@ entity owr_core is
         LinkStart_g     : boolean                 := false;
         AutoStart_g     : boolean                 := false;
         RunDiv_g        : positive range 1 to 255 := 1;
-        SyncStages_g    : positive range 2 to 4   := 2
+        SyncStages_g    : positive range 2 to 4   := 2;
+        TxSamples_g     : positive range 1 to 10  := 1;
+        RxSamples_g     : positive range 1 to 10  := 1;
+        RxLatency_g     : natural range 0 to 15   := 0
     );
     port (
         -- Asynchronous reset (high active), clocks
@@ -60,25 +64,25 @@ entity owr_core is
         M_Pkt_TValid      : out   std_logic;
         M_Pkt_TReady      : in    std_logic;
         -- Time-code service (UserClk)
-        S_Tc_TData        : in    std_logic_vector(5 downto 0) := (others => '0');
-        S_Tc_TValid       : in    std_logic                    := '0';
+        S_Tc_TData        : in    std_logic_vector(5 downto 0)               := (others => '0');
+        S_Tc_TValid       : in    std_logic                                  := '0';
         S_Tc_TReady       : out   std_logic;
         M_Tc_TData        : out   std_logic_vector(5 downto 0);
         M_Tc_TValid       : out   std_logic;
-        M_Tc_TReady       : in    std_logic                    := '1';
+        M_Tc_TReady       : in    std_logic                                  := '1';
         -- Distributed interrupt service (UserClk)
-        S_Int_TData       : in    std_logic_vector(4 downto 0) := (others => '0');
-        S_Int_TValid      : in    std_logic                    := '0';
+        S_Int_TData       : in    std_logic_vector(4 downto 0)               := (others => '0');
+        S_Int_TValid      : in    std_logic                                  := '0';
         S_Int_TReady      : out   std_logic;
-        S_IntAck_TData    : in    std_logic_vector(4 downto 0) := (others => '0');
-        S_IntAck_TValid   : in    std_logic                    := '0';
+        S_IntAck_TData    : in    std_logic_vector(4 downto 0)               := (others => '0');
+        S_IntAck_TValid   : in    std_logic                                  := '0';
         S_IntAck_TReady   : out   std_logic;
         M_Int_TData       : out   std_logic_vector(4 downto 0);
         M_Int_TValid      : out   std_logic;
-        M_Int_TReady      : in    std_logic                    := '1';
+        M_Int_TReady      : in    std_logic                                  := '1';
         M_IntAck_TData    : out   std_logic_vector(4 downto 0);
         M_IntAck_TValid   : out   std_logic;
-        M_IntAck_TReady   : in    std_logic                    := '1';
+        M_IntAck_TReady   : in    std_logic                                  := '1';
         -- Management Information Base (MgmtClk)
         S_AxiLite_ArAddr  : in    std_logic_vector(7 downto 0);
         S_AxiLite_ArValid : in    std_logic;
@@ -98,11 +102,16 @@ entity owr_core is
         S_AxiLite_RValid  : out   std_logic;
         S_AxiLite_RReady  : in    std_logic;
         Irq               : out   std_logic;
-        -- Line drivers and receivers (LinkClk; the inputs are asynchronous)
+        -- Line drivers and receivers with one sample per cycle (LinkClk; the inputs are asynchronous)
         Spw_DOut          : out   std_logic;
         Spw_SOut          : out   std_logic;
-        Spw_DIn           : in    std_logic;
-        Spw_SIn           : in    std_logic;
+        Spw_DIn           : in    std_logic                                  := '0';
+        Spw_SIn           : in    std_logic                                  := '0';
+        -- Sample groups for a front end (LinkClk), sample 0 first
+        Smp_DOut          : out   std_logic_vector(TxSamples_g - 1 downto 0);
+        Smp_SOut          : out   std_logic_vector(TxSamples_g - 1 downto 0);
+        Smp_DIn           : in    std_logic_vector(RxSamples_g - 1 downto 0) := (others => '0');
+        Smp_SIn           : in    std_logic_vector(RxSamples_g - 1 downto 0) := (others => '0');
         Phy_TxEn          : out   std_logic;
         Phy_RxEn          : out   std_logic
     );
@@ -132,6 +141,10 @@ architecture rtl of owr_core is
     signal ParityErr : std_logic;
     signal EscErr    : std_logic;
     signal DiscEvt   : std_logic;
+    signal EncDOut   : std_logic_vector(TxSamples_g - 1 downto 0);
+    signal EncSOut   : std_logic_vector(TxSamples_g - 1 downto 0);
+    signal EncDIn    : std_logic_vector(RxSamples_g - 1 downto 0);
+    signal EncSIn    : std_logic_vector(RxSamples_g - 1 downto 0);
 
     -- Packet service
     signal TxNChar : NChar_t;
@@ -219,12 +232,12 @@ begin
         report "owr_core: TxFifoDepth_g must be 2 to 32768"
         severity failure;
     -- The receiver samples the initial rate of the far end (at most 11 Mb/s, ECSS 5.4.10.1a) with at least
-    -- 1.2 LinkClk periods per bit
-    assert LinkClkFreq_g >= 13.2e6
+    -- 1.2 receive sample periods per bit
+    assert real(RxSamples_g) * LinkClkFreq_g >= 13.2e6
         report "owr_core: LinkClkFreq_g below 13.2 MHz cannot receive the initial data signalling rate"
         severity failure;
     -- LINK_SPEED.INIT_DIV is an 8-bit field
-    assert initDivider(LinkClkFreq_g) <= 255
+    assert initDivider(real(TxSamples_g) * LinkClkFreq_g) <= 255
         report "owr_core: LinkClkFreq_g of 2555 MHz or more needs an initial divider above 255"
         severity failure;
 
@@ -404,10 +417,37 @@ begin
     -----------------------------------------------------------------------------------------------
     -- Encoding layer (EN-1 to EN-3)
     -----------------------------------------------------------------------------------------------
+    -- One sample per cycle: the single-ended line signals; several: the sample groups of a front end
+    g_tx_single : if TxSamples_g = 1 generate
+        Spw_DOut <= EncDOut(0);
+        Spw_SOut <= EncSOut(0);
+    end generate;
+
+    g_tx_groups : if TxSamples_g > 1 generate
+        Spw_DOut <= '0';
+        Spw_SOut <= '0';
+    end generate;
+
+    Smp_DOut <= EncDOut;
+    Smp_SOut <= EncSOut;
+
+    g_rx_single : if RxSamples_g = 1 generate
+        EncDIn(0) <= Spw_DIn;
+        EncSIn(0) <= Spw_SIn;
+    end generate;
+
+    g_rx_groups : if RxSamples_g > 1 generate
+        EncDIn <= Smp_DIn;
+        EncSIn <= Smp_SIn;
+    end generate;
+
     i_encoding : entity work.owr_encoding
         generic map (
             ClkFreq_g    => LinkClkFreq_g,
-            SyncStages_g => SyncStages_g
+            SyncStages_g => SyncStages_g,
+            TxSamples_g  => TxSamples_g,
+            RxSamples_g  => RxSamples_g,
+            RxLatency_g  => RxLatency_g
         )
         port map (
             Clk           => LinkClk,
@@ -427,10 +467,10 @@ begin
             Rx_ParityErr  => ParityErr,
             Rx_EscErr     => EscErr,
             Rx_Disconnect => DiscEvt,
-            Spw_DOut      => Spw_DOut,
-            Spw_SOut      => Spw_SOut,
-            Spw_DIn       => Spw_DIn,
-            Spw_SIn       => Spw_SIn
+            Smp_DOut      => EncDOut,
+            Smp_SOut      => EncSOut,
+            Smp_DIn       => EncDIn,
+            Smp_SIn       => EncSIn
         );
 
     -----------------------------------------------------------------------------------------------
@@ -447,7 +487,9 @@ begin
             LinkDisabled_g  => LinkDisabled_g,
             LinkStart_g     => LinkStart_g,
             AutoStart_g     => AutoStart_g,
-            RunDiv_g        => RunDiv_g
+            RunDiv_g        => RunDiv_g,
+            TxSamples_g     => TxSamples_g,
+            RxSamples_g     => RxSamples_g
         )
         port map (
             MgmtClk           => MgmtClk,
